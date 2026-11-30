@@ -9,11 +9,54 @@ import (
 	"syscall"
 
 	"qalaim-backend/internal/config"
+	"qalaim-backend/internal/modules/auth"
+	authhttp "qalaim-backend/internal/modules/auth/delivery/http"
+	"qalaim-backend/internal/modules/users"
+	usershttp "qalaim-backend/internal/modules/users/delivery/http"
 	"qalaim-backend/internal/platform/database"
 	httpserver "qalaim-backend/internal/platform/http"
+	"qalaim-backend/internal/platform/http/generated"
 	"qalaim-backend/internal/platform/http/health"
 	"qalaim-backend/internal/platform/logger"
 )
+
+type apiServer struct {
+	health *health.Handler
+	auth   *authhttp.Handler
+	users  *usershttp.Handler
+}
+
+func (s *apiServer) GetHealthLive(ctx context.Context, req generated.GetHealthLiveRequestObject) (generated.GetHealthLiveResponseObject, error) {
+	return s.health.GetHealthLive(ctx, req)
+}
+
+func (s *apiServer) GetHealthReady(ctx context.Context, req generated.GetHealthReadyRequestObject) (generated.GetHealthReadyResponseObject, error) {
+	return s.health.GetHealthReady(ctx, req)
+}
+
+func (s *apiServer) Register(ctx context.Context, req generated.RegisterRequestObject) (generated.RegisterResponseObject, error) {
+	return s.auth.Register(ctx, req)
+}
+
+func (s *apiServer) Login(ctx context.Context, req generated.LoginRequestObject) (generated.LoginResponseObject, error) {
+	return s.auth.Login(ctx, req)
+}
+
+func (s *apiServer) RefreshToken(ctx context.Context, req generated.RefreshTokenRequestObject) (generated.RefreshTokenResponseObject, error) {
+	return s.auth.RefreshToken(ctx, req)
+}
+
+func (s *apiServer) Logout(ctx context.Context, req generated.LogoutRequestObject) (generated.LogoutResponseObject, error) {
+	return s.auth.Logout(ctx, req)
+}
+
+func (s *apiServer) ChangePassword(ctx context.Context, req generated.ChangePasswordRequestObject) (generated.ChangePasswordResponseObject, error) {
+	return s.auth.ChangePassword(ctx, req)
+}
+
+func (s *apiServer) GetCurrentUser(ctx context.Context, req generated.GetCurrentUserRequestObject) (generated.GetCurrentUserResponseObject, error) {
+	return s.users.GetCurrentUser(ctx, req)
+}
 
 // RunAPI composes and runs the HTTP API server until a termination signal is received.
 func RunAPI(ctx context.Context) error {
@@ -35,9 +78,17 @@ func RunAPI(ctx context.Context) error {
 	}
 	defer pool.Close()
 
+	usersMod := users.NewModule(pool)
+	authMod := auth.NewModule(pool, cfg.Auth, usersMod)
 	healthHandler := health.NewHandler(pool, cfg.Database.HealthTimeout, log)
 
-	router, err := httpserver.NewRouter(cfg, log, healthHandler)
+	composed := &apiServer{
+		health: healthHandler,
+		auth:   authMod.HTTPHandler,
+		users:  usersMod.HTTPHandler,
+	}
+
+	router, err := httpserver.NewRouter(cfg, log, composed, authMod.TokenParser)
 	if err != nil {
 		log.Error("failed to build http router", slog.String("error", err.Error()))
 		return err

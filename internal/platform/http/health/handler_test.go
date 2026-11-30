@@ -16,6 +16,7 @@ import (
 
 	"qalaim-backend/internal/config"
 	httpserver "qalaim-backend/internal/platform/http"
+	"qalaim-backend/internal/platform/http/generated"
 	"qalaim-backend/internal/platform/http/health"
 	"qalaim-backend/internal/platform/http/problem"
 )
@@ -26,6 +27,29 @@ type stubChecker struct {
 
 func (s stubChecker) Ping(_ context.Context) error {
 	return s.err
+}
+
+type testStrictServer struct {
+	*health.Handler
+}
+
+func (testStrictServer) Register(context.Context, generated.RegisterRequestObject) (generated.RegisterResponseObject, error) {
+	return nil, nil
+}
+func (testStrictServer) Login(context.Context, generated.LoginRequestObject) (generated.LoginResponseObject, error) {
+	return nil, nil
+}
+func (testStrictServer) RefreshToken(context.Context, generated.RefreshTokenRequestObject) (generated.RefreshTokenResponseObject, error) {
+	return nil, nil
+}
+func (testStrictServer) Logout(context.Context, generated.LogoutRequestObject) (generated.LogoutResponseObject, error) {
+	return nil, nil
+}
+func (testStrictServer) ChangePassword(context.Context, generated.ChangePasswordRequestObject) (generated.ChangePasswordResponseObject, error) {
+	return nil, nil
+}
+func (testStrictServer) GetCurrentUser(context.Context, generated.GetCurrentUserRequestObject) (generated.GetCurrentUserResponseObject, error) {
+	return nil, nil
 }
 
 func testRouter(t *testing.T, checker health.ReadinessChecker, swaggerEnabled bool) http.Handler {
@@ -42,7 +66,7 @@ func testRouter(t *testing.T, checker health.ReadinessChecker, swaggerEnabled bo
 		},
 	}
 	h := health.NewHandler(checker, 500*time.Millisecond, log)
-	router, err := httpserver.NewRouter(cfg, log, h)
+	router, err := httpserver.NewRouter(cfg, log, testStrictServer{Handler: h}, nil)
 	require.NoError(t, err)
 	return router
 }

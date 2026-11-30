@@ -5,19 +5,24 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/go-chi/chi/v5"
 	oapimiddleware "github.com/oapi-codegen/nethttp-middleware"
 
 	"qalaim-backend/internal/config"
 	"qalaim-backend/internal/platform/http/generated"
-	"qalaim-backend/internal/platform/http/health"
 	"qalaim-backend/internal/platform/http/middleware"
 	"qalaim-backend/internal/platform/http/problem"
 )
 
 // NewRouter builds the root chi.Router with platform middleware, OpenAPI
-// validation, infrastructure health endpoints, and optional development Swagger UI.
-func NewRouter(cfg config.Config, log *slog.Logger, healthHandler *health.Handler) (http.Handler, error) {
+// validation, JWT authentication, and optional development Swagger UI.
+func NewRouter(
+	cfg config.Config,
+	log *slog.Logger,
+	server generated.StrictServerInterface,
+	tokenParser middleware.AccessTokenParser,
+) (http.Handler, error) {
 	swagger, err := generated.GetSwagger()
 	if err != nil {
 		return nil, err
@@ -52,7 +57,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, healthHandler *health.Handle
 	}
 
 	strictHandler := generated.NewStrictHandlerWithOptions(
-		healthHandler,
+		server,
 		nil,
 		generated.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
@@ -70,6 +75,9 @@ func NewRouter(cfg config.Config, log *slog.Logger, healthHandler *health.Handle
 
 	r.Group(func(apiRouter chi.Router) {
 		apiRouter.Use(oapimiddleware.OapiRequestValidatorWithOptions(swagger, &oapimiddleware.Options{
+			Options: openapi3filter.Options{
+				AuthenticationFunc: middleware.NewOpenAPIAuthFunc(tokenParser),
+			},
 			ErrorHandler: func(w http.ResponseWriter, message string, statusCode int) {
 				p := problemFromStatus(statusCode, message)
 				problem.Write(w, nil, p)
@@ -82,9 +90,6 @@ func NewRouter(cfg config.Config, log *slog.Logger, healthHandler *health.Handle
 				problem.Write(w, r, problem.BadRequest(err.Error()))
 			},
 		})
-
-		// Future business modules will be mounted under /api/v1.
-		apiRouter.Route("/api/v1", func(_ chi.Router) {})
 	})
 
 	return r, nil
@@ -92,6 +97,8 @@ func NewRouter(cfg config.Config, log *slog.Logger, healthHandler *health.Handle
 
 func problemFromStatus(statusCode int, message string) problem.Problem {
 	switch statusCode {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return problem.Unauthorized("Authentication is required.")
 	case http.StatusNotFound:
 		return problem.NotFound("The requested resource was not found.")
 	case http.StatusMethodNotAllowed:

@@ -12,8 +12,10 @@ const ContentType = "application/problem+json"
 const (
 	CodeInvalidRequest       = "INVALID_REQUEST"
 	CodeValidationFailed     = "VALIDATION_FAILED"
+	CodeUnauthorized         = "UNAUTHORIZED"
 	CodeNotFound             = "NOT_FOUND"
 	CodeMethodNotAllowed     = "METHOD_NOT_ALLOWED"
+	CodeConflict             = "CONFLICT"
 	CodeRequestTooLarge      = "REQUEST_TOO_LARGE"
 	CodeUnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE"
 	CodeInternalError        = "INTERNAL_ERROR"
@@ -62,6 +64,26 @@ func ValidationFailed(detail string) Problem {
 		Status: http.StatusUnprocessableEntity,
 		Detail: detail,
 		Code:   CodeValidationFailed,
+	}
+}
+
+func Unauthorized(detail string) Problem {
+	return Problem{
+		Type:   "urn:qalaim:errors:unauthorized",
+		Title:  "Unauthorized",
+		Status: http.StatusUnauthorized,
+		Detail: detail,
+		Code:   CodeUnauthorized,
+	}
+}
+
+func Conflict(detail string) Problem {
+	return Problem{
+		Type:   "urn:qalaim:errors:conflict",
+		Title:  "Conflict",
+		Status: http.StatusConflict,
+		Detail: detail,
+		Code:   CodeConflict,
 	}
 }
 

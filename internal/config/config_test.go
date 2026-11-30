@@ -19,7 +19,8 @@ func TestLoadFromLookup_DefaultsForAPI(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := loadFromLookup(ModeAPI, mapLookup(map[string]string{
-		"DATABASE_URL": "postgres://qalaim:qalaim@localhost:5432/qalaim?sslmode=disable",
+		"DATABASE_URL":    "postgres://qalaim:qalaim@localhost:5432/qalaim?sslmode=disable",
+		"AUTH_JWT_SECRET": "dev-only-jwt-secret-change-me-32chars",
 	}))
 	require.NoError(t, err)
 
@@ -51,8 +52,9 @@ func TestLoadFromLookup_ProductionDefaults(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := loadFromLookup(ModeAPI, mapLookup(map[string]string{
-		"APP_ENV":      "production",
-		"DATABASE_URL": "postgres://user:pass@db.internal:5432/qalaim?sslmode=require",
+		"APP_ENV":         "production",
+		"DATABASE_URL":    "postgres://user:pass@db.internal:5432/qalaim?sslmode=require",
+		"AUTH_JWT_SECRET": "production-jwt-secret-with-at-least-32-chars",
 	}))
 	require.NoError(t, err)
 
@@ -129,8 +131,9 @@ func TestLoadFromLookup_ValidationErrors(t *testing.T) {
 			name: "invalid environment",
 			mode: ModeAPI,
 			env: map[string]string{
-				"APP_ENV":      "qa",
-				"DATABASE_URL": "postgres://u:p@localhost:5432/db",
+				"APP_ENV":         "qa",
+				"DATABASE_URL":    "postgres://u:p@localhost:5432/db",
+				"AUTH_JWT_SECRET": "secret",
 			},
 			want: "APP_ENV must be one of",
 		},
@@ -138,8 +141,9 @@ func TestLoadFromLookup_ValidationErrors(t *testing.T) {
 			name: "invalid http port in api mode",
 			mode: ModeAPI,
 			env: map[string]string{
-				"HTTP_PORT":    "70000",
-				"DATABASE_URL": "postgres://u:p@localhost:5432/db",
+				"HTTP_PORT":       "70000",
+				"DATABASE_URL":    "postgres://u:p@localhost:5432/db",
+				"AUTH_JWT_SECRET": "secret",
 			},
 			want: "HTTP_PORT must be between 1 and 65535",
 		},
@@ -147,11 +151,30 @@ func TestLoadFromLookup_ValidationErrors(t *testing.T) {
 			name: "min conns exceeds max conns",
 			mode: ModeAPI,
 			env: map[string]string{
-				"DATABASE_URL": "postgres://u:p@localhost:5432/db",
-				"DB_MAX_CONNS": "5",
-				"DB_MIN_CONNS": "10",
+				"DATABASE_URL":    "postgres://u:p@localhost:5432/db",
+				"DB_MAX_CONNS":    "5",
+				"DB_MIN_CONNS":    "10",
+				"AUTH_JWT_SECRET": "secret",
 			},
 			want: "DB_MIN_CONNS must not exceed DB_MAX_CONNS",
+		},
+		{
+			name: "missing jwt secret in api mode",
+			mode: ModeAPI,
+			env: map[string]string{
+				"DATABASE_URL": "postgres://u:p@localhost:5432/db",
+			},
+			want: "AUTH_JWT_SECRET is required",
+		},
+		{
+			name: "short jwt secret in production",
+			mode: ModeAPI,
+			env: map[string]string{
+				"APP_ENV":         "production",
+				"DATABASE_URL":    "postgres://u:p@localhost:5432/db",
+				"AUTH_JWT_SECRET": "too-short",
+			},
+			want: "AUTH_JWT_SECRET must be at least 32 characters in production",
 		},
 		{
 			name: "invalid worker max jobs",

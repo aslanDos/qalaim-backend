@@ -3,6 +3,7 @@ SHELL := /bin/sh
 APP_NAME := qalaim-backend
 BIN_DIR := bin
 OAPI_CODEGEN_VERSION := v2.5.1
+SQLC_VERSION := v1.29.0
 GOLANGCI_LINT_VERSION := v2.15.0
 
 # Load local .env if present for developer convenience
@@ -80,8 +81,7 @@ generate-sql: ## Generate sqlc code when module SQL packages are configured
 		if command -v sqlc >/dev/null 2>&1; then \
 			sqlc generate; \
 		else \
-			echo "sqlc is not installed; install sqlc to generate SQL code"; \
-			exit 1; \
+			go run github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION) generate; \
 		fi; \
 	else \
 		echo "No sqlc targets configured yet in sqlc.yaml (expected until first business module is added)."; \

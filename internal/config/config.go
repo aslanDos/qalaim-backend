@@ -27,6 +27,16 @@ type Config struct {
 	Database DatabaseConfig
 	Logger   LoggerConfig
 	Worker   WorkerConfig
+	Auth     AuthConfig
+}
+
+// AuthConfig holds JWT and password hashing configuration.
+type AuthConfig struct {
+	JWTSecret       string
+	JWTIssuer       string
+	AccessTokenTTL  time.Duration
+	RefreshTokenTTL time.Duration
+	BcryptCost      int
 }
 
 // AppConfig holds general application metadata and lifecycle settings.
@@ -139,6 +149,13 @@ func loadFromLookup(mode Mode, lookup lookupEnvFunc) (Config, error) {
 			MaxJobs:         getInt(lookup, "WORKER_MAX_JOBS", 10, &errs),
 			ShutdownTimeout: getDuration(lookup, "WORKER_SHUTDOWN_TIMEOUT", 15*time.Second, &errs),
 		},
+		Auth: AuthConfig{
+			JWTSecret:       getString(lookup, "AUTH_JWT_SECRET", ""),
+			JWTIssuer:       getString(lookup, "AUTH_JWT_ISSUER", "qalaim-backend"),
+			AccessTokenTTL:  getDuration(lookup, "AUTH_ACCESS_TOKEN_TTL", 15*time.Minute, &errs),
+			RefreshTokenTTL: getDuration(lookup, "AUTH_REFRESH_TOKEN_TTL", 720*time.Hour, &errs),
+			BcryptCost:      getInt(lookup, "AUTH_BCRYPT_COST", 12, &errs),
+		},
 	}
 
 	if err := validate(mode, cfg); err != nil {
@@ -187,6 +204,9 @@ func validate(mode Mode, cfg Config) error {
 
 	if mode == ModeAPI {
 		if err := validateHTTP(cfg.HTTP); err != nil {
+			errs = append(errs, err)
+		}
+		if err := validateAuth(cfg.Auth, cfg.App.IsProduction()); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -260,6 +280,31 @@ func validateHTTP(httpCfg HTTPConfig) error {
 	}
 	if httpCfg.MaxBodyBytes < 1 {
 		errs = append(errs, errors.New("HTTP_MAX_BODY_BYTES must be greater than 0"))
+	}
+
+	return errors.Join(errs...)
+}
+
+func validateAuth(authCfg AuthConfig, isProduction bool) error {
+	var errs []error
+
+	if strings.TrimSpace(authCfg.JWTSecret) == "" {
+		errs = append(errs, errors.New("AUTH_JWT_SECRET is required"))
+	} else if isProduction && len(authCfg.JWTSecret) < 32 {
+		errs = append(errs, errors.New("AUTH_JWT_SECRET must be at least 32 characters in production"))
+	}
+
+	if strings.TrimSpace(authCfg.JWTIssuer) == "" {
+		errs = append(errs, errors.New("AUTH_JWT_ISSUER must not be empty"))
+	}
+	if authCfg.AccessTokenTTL <= 0 {
+		errs = append(errs, errors.New("AUTH_ACCESS_TOKEN_TTL must be greater than 0"))
+	}
+	if authCfg.RefreshTokenTTL <= 0 {
+		errs = append(errs, errors.New("AUTH_REFRESH_TOKEN_TTL must be greater than 0"))
+	}
+	if authCfg.BcryptCost < 4 || authCfg.BcryptCost > 31 {
+		errs = append(errs, errors.New("AUTH_BCRYPT_COST must be between 4 and 31"))
 	}
 
 	return errors.Join(errs...)
