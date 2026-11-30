@@ -1,0 +1,24 @@
+version: "2"
+# Module-owned sqlc configuration.
+# Each future business module owns its own SQL queries and generated package
+# under internal/modules/<module>/infrastructure/postgres/sqlc, using
+# migrations/ as the shared schema source.
+#
+# Example entry to add when implementing the first business module:
+# sql:
+#   - engine: postgresql
+#     queries: internal/modules/catalog/infrastructure/postgres/queries
+#     schema: migrations
+#     gen:
+#       go:
+#         package: sqlc
+#         out: internal/modules/catalog/infrastructure/postgres/sqlc
+#         sql_package: pgx/v5
+#         emit_interface: true
+#         emit_json_tags: false
+#         overrides:
+#           - db_type: uuid
+#             go_type:
+#               import: github.com/google/uuid
+#               type: UUID
+sql: []

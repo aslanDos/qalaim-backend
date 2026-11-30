@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Verify, Test, and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify dependencies
+        run: go mod verify
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -s -l .)
+          if [ -n "$unformatted" ]; then
+            echo "The following files are not formatted with gofmt -s:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Validate OpenAPI & check code generation consistency
+        run: |
+          go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1 --config=api/oapi-codegen.yaml api/openapi.yaml
+          if ! git diff --exit-code internal/platform/http/generated; then
+            echo "Generated OpenAPI code is out of sync with api/openapi.yaml. Run 'make generate-api'."
+            exit 1
+          fi
+
+      - name: Run static analysis (golangci-lint)
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.15.0
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run unit tests
+        run: go test -race ./...
+
+      - name: Run integration tests
+        run: go test -v -tags=integration ./tests/integration/...
+
+      - name: Build executables
+        run: |
+          go build ./cmd/api
+          go build ./cmd/worker
+          go build ./cmd/migrate

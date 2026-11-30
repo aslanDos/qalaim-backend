@@ -1,0 +1,99 @@
+openapi: 3.0.3
+info:
+  title: Qalaim Backend API
+  version: 0.1.0
+  description: >
+    Personal Shopping Hub backend API. Business endpoints are mounted under
+    /api/v1 as modules are introduced. Infrastructure health endpoints are
+    served at /health/*.
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+tags:
+  - name: Health
+    description: Infrastructure liveness and readiness probes
+paths:
+  /health/live:
+    get:
+      summary: Liveness probe
+      description: Returns HTTP 200 when the API process is running.
+      operationId: getHealthLive
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Service process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthLiveResponse"
+  /health/ready:
+    get:
+      summary: Readiness probe
+      description: Returns HTTP 200 when required dependencies (PostgreSQL) are available.
+      operationId: getHealthReady
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Service is ready to accept traffic
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReadyResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+components:
+  schemas:
+    HealthLiveResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ok
+    HealthReadyResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ready
+    ProblemDetails:
+      type: object
+      description: RFC 9457 Problem Details error response.
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          example: urn:qalaim:errors:service-unavailable
+        title:
+          type: string
+          example: Service Unavailable
+        status:
+          type: integer
+          example: 503
+        detail:
+          type: string
+          example: Required dependency is unavailable.
+        code:
+          type: string
+          example: SERVICE_UNAVAILABLE
+        request_id:
+          type: string
+          example: 01950000-0000-7000-8000-000000000000
+  responses:
+    ServiceUnavailable:
+      description: Required infrastructure dependency is unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
