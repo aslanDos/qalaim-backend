@@ -27,6 +27,7 @@ type Handler struct {
 	getItem     *query.GetItemHandler
 	listItems   *query.ListItemsHandler
 	uploadImage *command.UploadImageHandler
+	previewLink *query.PreviewLinkHandler
 }
 
 // NewHandler constructs a catalog HTTP Handler.
@@ -42,6 +43,7 @@ func NewHandler(
 	getItem *query.GetItemHandler,
 	listItems *query.ListItemsHandler,
 	uploadImage *command.UploadImageHandler,
+	previewLink *query.PreviewLinkHandler,
 ) *Handler {
 	return &Handler{
 		createCategory: createCategory,
@@ -55,6 +57,7 @@ func NewHandler(
 		getItem:        getItem,
 		listItems:      listItems,
 		uploadImage:    uploadImage,
+		previewLink:    previewLink,
 	}
 }
 
@@ -442,6 +445,45 @@ func (h *Handler) UploadCatalogImage(ctx context.Context, req generated.UploadCa
 	}, nil
 }
 
+// PreviewCatalogLink handles POST /api/v1/catalog/preview.
+func (h *Handler) PreviewCatalogLink(ctx context.Context, req generated.PreviewCatalogLinkRequestObject) (generated.PreviewCatalogLinkResponseObject, error) {
+	if _, ok := middleware.UserIDFromContext(ctx); !ok {
+		return generated.PreviewCatalogLink401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: unauthorizedProb(ctx),
+		}, nil
+	}
+	if req.Body == nil {
+		return generated.PreviewCatalogLink400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: badRequestProb(ctx, "Request body is required."),
+		}, nil
+	}
+
+	res, err := h.previewLink.Handle(ctx, req.Body.Url)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidURL), errors.Is(err, domain.ErrPreviewBlockedURL):
+			return generated.PreviewCatalogLink422ApplicationProblemPlusJSONResponse{
+				ValidationFailedApplicationProblemPlusJSONResponse: validationProb(ctx, err.Error()),
+			}, nil
+		case errors.Is(err, domain.ErrPreviewFetchFailed):
+			return generated.PreviewCatalogLink502ApplicationProblemPlusJSONResponse{
+				BadGatewayApplicationProblemPlusJSONResponse: badGatewayProb(ctx, "Failed to fetch product metadata from the provided URL."),
+			}, nil
+		default:
+			return nil, err
+		}
+	}
+
+	return generated.PreviewCatalogLink200JSONResponse{
+		Url:        res.URL,
+		Title:      res.Title,
+		Store:      res.Store,
+		ImageUrl:   res.ImageURL,
+		PriceMinor: res.PriceMinor,
+		Currency:   res.Currency,
+	}, nil
+}
+
 func isValidationError(err error) bool {
 	return errors.Is(err, domain.ErrInvalidCategoryName) ||
 		errors.Is(err, domain.ErrInvalidDescription) ||
@@ -491,5 +533,11 @@ func validationProb(ctx context.Context, detail string) generated.ValidationFail
 func serviceUnavailableProb(ctx context.Context, detail string) generated.ServiceUnavailableApplicationProblemPlusJSONResponse {
 	return generated.ServiceUnavailableApplicationProblemPlusJSONResponse(
 		toProblemDetails(ctx, problem.ServiceUnavailable(detail)),
+	)
+}
+
+func badGatewayProb(ctx context.Context, detail string) generated.BadGatewayApplicationProblemPlusJSONResponse {
+	return generated.BadGatewayApplicationProblemPlusJSONResponse(
+		toProblemDetails(ctx, problem.BadGateway(detail)),
 	)
 }

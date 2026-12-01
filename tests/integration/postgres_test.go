@@ -101,6 +101,9 @@ func (s *integrationServer) DeleteCatalogItem(ctx context.Context, req generated
 func (s *integrationServer) UploadCatalogImage(ctx context.Context, req generated.UploadCatalogImageRequestObject) (generated.UploadCatalogImageResponseObject, error) {
 	return s.catalog.UploadCatalogImage(ctx, req)
 }
+func (s *integrationServer) PreviewCatalogLink(ctx context.Context, req generated.PreviewCatalogLinkRequestObject) (generated.PreviewCatalogLinkResponseObject, error) {
+	return s.catalog.PreviewCatalogLink(ctx, req)
+}
 func (s *integrationServer) ListWishlists(ctx context.Context, req generated.ListWishlistsRequestObject) (generated.ListWishlistsResponseObject, error) {
 	return s.wishlists.ListWishlists(ctx, req)
 }

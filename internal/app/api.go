@@ -110,6 +110,10 @@ func (s *apiServer) UploadCatalogImage(ctx context.Context, req generated.Upload
 	return s.catalog.UploadCatalogImage(ctx, req)
 }
 
+func (s *apiServer) PreviewCatalogLink(ctx context.Context, req generated.PreviewCatalogLinkRequestObject) (generated.PreviewCatalogLinkResponseObject, error) {
+	return s.catalog.PreviewCatalogLink(ctx, req)
+}
+
 func (s *apiServer) ListWishlists(ctx context.Context, req generated.ListWishlistsRequestObject) (generated.ListWishlistsResponseObject, error) {
 	return s.wishlists.ListWishlists(ctx, req)
 }

@@ -13,6 +13,7 @@ import (
 	"qalaim-backend/internal/modules/catalog/domain/entity"
 	"qalaim-backend/internal/modules/catalog/domain/repository"
 	"qalaim-backend/internal/modules/catalog/infrastructure/postgres"
+	"qalaim-backend/internal/modules/catalog/infrastructure/preview"
 )
 
 // PublicItem is the cross-module projection of a catalog item.
@@ -51,6 +52,7 @@ func NewModule(pool *pgxpool.Pool, imageStorage port.ImageStorage, maxImageBytes
 	getItem := query.NewGetItemHandler(itemRepo)
 	listItems := query.NewListItemsHandler(itemRepo)
 	uploadImage := command.NewUploadImageHandler(imageStorage, maxImageBytes)
+	previewLink := query.NewPreviewLinkHandler(preview.NewFetcher())
 
 	handler := cataloghttp.NewHandler(
 		createCategory,
@@ -64,6 +66,7 @@ func NewModule(pool *pgxpool.Pool, imageStorage port.ImageStorage, maxImageBytes
 		getItem,
 		listItems,
 		uploadImage,
+		previewLink,
 	)
 
 	return &Module{

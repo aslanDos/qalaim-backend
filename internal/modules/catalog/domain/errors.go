@@ -21,4 +21,6 @@ var (
 	ErrImageTooLarge        = errors.New("image file exceeds maximum allowed size")
 	ErrUnsupportedImageType = errors.New("image must be JPEG, PNG, WebP, or GIF")
 	ErrImageStorageDisabled = errors.New("image storage is not configured")
+	ErrPreviewBlockedURL    = errors.New("preview URL points to a disallowed host")
+	ErrPreviewFetchFailed   = errors.New("failed to fetch product page metadata")
 )

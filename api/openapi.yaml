@@ -522,6 +522,36 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/catalog/preview:
+    post:
+      summary: Fetch product metadata preview from a store URL
+      operationId: previewCatalogLink
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewCatalogLinkRequest"
+      responses:
+        "200":
+          description: Extracted product metadata preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogLinkPreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+
   /api/v1/wishlists:
     get:
       summary: List user wishlists
@@ -1178,6 +1208,45 @@ components:
           type: integer
           format: int64
           example: 245760
+    PreviewCatalogLinkRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          example: https://example.com/products/pegasus-41
+    CatalogLinkPreview:
+      type: object
+      required:
+        - url
+        - title
+        - store
+        - image_url
+      properties:
+        url:
+          type: string
+          example: https://example.com/products/pegasus-41
+        title:
+          type: string
+          example: Pegasus 41 Running Shoes
+        store:
+          type: string
+          example: Nike
+        image_url:
+          type: string
+          example: https://example.com/images/pegasus-41.jpg
+        price_minor:
+          type: integer
+          format: int64
+          nullable: true
+          example: 14000
+        currency:
+          type: string
+          nullable: true
+          example: USD
     WishlistItemStatus:
       type: string
       enum:
@@ -1455,6 +1524,12 @@ components:
             $ref: "#/components/schemas/ProblemDetails"
     ServiceUnavailable:
       description: Required infrastructure dependency is unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    BadGateway:
+      description: Failed to fetch or parse upstream resource
       content:
         application/problem+json:
           schema:

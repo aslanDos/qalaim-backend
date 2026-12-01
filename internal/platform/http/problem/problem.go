@@ -19,6 +19,7 @@ const (
 	CodeRequestTooLarge      = "REQUEST_TOO_LARGE"
 	CodeUnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE"
 	CodeInternalError        = "INTERNAL_ERROR"
+	CodeBadGateway           = "BAD_GATEWAY"
 	CodeServiceUnavailable   = "SERVICE_UNAVAILABLE"
 )
 
@@ -134,6 +135,16 @@ func InternalError() Problem {
 		Status: http.StatusInternalServerError,
 		Detail: "An unexpected error occurred.",
 		Code:   CodeInternalError,
+	}
+}
+
+func BadGateway(detail string) Problem {
+	return Problem{
+		Type:   "urn:qalaim:errors:bad-gateway",
+		Title:  "Bad Gateway",
+		Status: http.StatusBadGateway,
+		Detail: detail,
+		Code:   CodeBadGateway,
 	}
 }
 
