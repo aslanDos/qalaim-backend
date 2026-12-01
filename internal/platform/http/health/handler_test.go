@@ -30,26 +30,16 @@ func (s stubChecker) Ping(_ context.Context) error {
 }
 
 type testStrictServer struct {
-	*health.Handler
+	generated.StrictServerInterface
+	health *health.Handler
 }
 
-func (testStrictServer) Register(context.Context, generated.RegisterRequestObject) (generated.RegisterResponseObject, error) {
-	return nil, nil
+func (s testStrictServer) GetHealthLive(ctx context.Context, req generated.GetHealthLiveRequestObject) (generated.GetHealthLiveResponseObject, error) {
+	return s.health.GetHealthLive(ctx, req)
 }
-func (testStrictServer) Login(context.Context, generated.LoginRequestObject) (generated.LoginResponseObject, error) {
-	return nil, nil
-}
-func (testStrictServer) RefreshToken(context.Context, generated.RefreshTokenRequestObject) (generated.RefreshTokenResponseObject, error) {
-	return nil, nil
-}
-func (testStrictServer) Logout(context.Context, generated.LogoutRequestObject) (generated.LogoutResponseObject, error) {
-	return nil, nil
-}
-func (testStrictServer) ChangePassword(context.Context, generated.ChangePasswordRequestObject) (generated.ChangePasswordResponseObject, error) {
-	return nil, nil
-}
-func (testStrictServer) GetCurrentUser(context.Context, generated.GetCurrentUserRequestObject) (generated.GetCurrentUserResponseObject, error) {
-	return nil, nil
+
+func (s testStrictServer) GetHealthReady(ctx context.Context, req generated.GetHealthReadyRequestObject) (generated.GetHealthReadyResponseObject, error) {
+	return s.health.GetHealthReady(ctx, req)
 }
 
 func testRouter(t *testing.T, checker health.ReadinessChecker, swaggerEnabled bool) http.Handler {
@@ -66,7 +56,7 @@ func testRouter(t *testing.T, checker health.ReadinessChecker, swaggerEnabled bo
 		},
 	}
 	h := health.NewHandler(checker, 500*time.Millisecond, log)
-	router, err := httpserver.NewRouter(cfg, log, testStrictServer{Handler: h}, nil)
+	router, err := httpserver.NewRouter(cfg, log, testStrictServer{health: h}, nil)
 	require.NoError(t, err)
 	return router
 }

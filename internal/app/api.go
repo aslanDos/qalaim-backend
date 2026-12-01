@@ -11,6 +11,8 @@ import (
 	"qalaim-backend/internal/config"
 	"qalaim-backend/internal/modules/auth"
 	authhttp "qalaim-backend/internal/modules/auth/delivery/http"
+	"qalaim-backend/internal/modules/catalog"
+	cataloghttp "qalaim-backend/internal/modules/catalog/delivery/http"
 	"qalaim-backend/internal/modules/users"
 	usershttp "qalaim-backend/internal/modules/users/delivery/http"
 	"qalaim-backend/internal/platform/database"
@@ -21,9 +23,10 @@ import (
 )
 
 type apiServer struct {
-	health *health.Handler
-	auth   *authhttp.Handler
-	users  *usershttp.Handler
+	health  *health.Handler
+	auth    *authhttp.Handler
+	users   *usershttp.Handler
+	catalog *cataloghttp.Handler
 }
 
 func (s *apiServer) GetHealthLive(ctx context.Context, req generated.GetHealthLiveRequestObject) (generated.GetHealthLiveResponseObject, error) {
@@ -58,6 +61,46 @@ func (s *apiServer) GetCurrentUser(ctx context.Context, req generated.GetCurrent
 	return s.users.GetCurrentUser(ctx, req)
 }
 
+func (s *apiServer) ListCatalogCategories(ctx context.Context, req generated.ListCatalogCategoriesRequestObject) (generated.ListCatalogCategoriesResponseObject, error) {
+	return s.catalog.ListCatalogCategories(ctx, req)
+}
+
+func (s *apiServer) CreateCatalogCategory(ctx context.Context, req generated.CreateCatalogCategoryRequestObject) (generated.CreateCatalogCategoryResponseObject, error) {
+	return s.catalog.CreateCatalogCategory(ctx, req)
+}
+
+func (s *apiServer) GetCatalogCategory(ctx context.Context, req generated.GetCatalogCategoryRequestObject) (generated.GetCatalogCategoryResponseObject, error) {
+	return s.catalog.GetCatalogCategory(ctx, req)
+}
+
+func (s *apiServer) UpdateCatalogCategory(ctx context.Context, req generated.UpdateCatalogCategoryRequestObject) (generated.UpdateCatalogCategoryResponseObject, error) {
+	return s.catalog.UpdateCatalogCategory(ctx, req)
+}
+
+func (s *apiServer) DeleteCatalogCategory(ctx context.Context, req generated.DeleteCatalogCategoryRequestObject) (generated.DeleteCatalogCategoryResponseObject, error) {
+	return s.catalog.DeleteCatalogCategory(ctx, req)
+}
+
+func (s *apiServer) ListCatalogItems(ctx context.Context, req generated.ListCatalogItemsRequestObject) (generated.ListCatalogItemsResponseObject, error) {
+	return s.catalog.ListCatalogItems(ctx, req)
+}
+
+func (s *apiServer) CreateCatalogItem(ctx context.Context, req generated.CreateCatalogItemRequestObject) (generated.CreateCatalogItemResponseObject, error) {
+	return s.catalog.CreateCatalogItem(ctx, req)
+}
+
+func (s *apiServer) GetCatalogItem(ctx context.Context, req generated.GetCatalogItemRequestObject) (generated.GetCatalogItemResponseObject, error) {
+	return s.catalog.GetCatalogItem(ctx, req)
+}
+
+func (s *apiServer) UpdateCatalogItem(ctx context.Context, req generated.UpdateCatalogItemRequestObject) (generated.UpdateCatalogItemResponseObject, error) {
+	return s.catalog.UpdateCatalogItem(ctx, req)
+}
+
+func (s *apiServer) DeleteCatalogItem(ctx context.Context, req generated.DeleteCatalogItemRequestObject) (generated.DeleteCatalogItemResponseObject, error) {
+	return s.catalog.DeleteCatalogItem(ctx, req)
+}
+
 // RunAPI composes and runs the HTTP API server until a termination signal is received.
 func RunAPI(ctx context.Context) error {
 	cfg, err := config.Load(config.ModeAPI)
@@ -80,12 +123,14 @@ func RunAPI(ctx context.Context) error {
 
 	usersMod := users.NewModule(pool)
 	authMod := auth.NewModule(pool, cfg.Auth, usersMod)
+	catalogMod := catalog.NewModule(pool)
 	healthHandler := health.NewHandler(pool, cfg.Database.HealthTimeout, log)
 
 	composed := &apiServer{
-		health: healthHandler,
-		auth:   authMod.HTTPHandler,
-		users:  usersMod.HTTPHandler,
+		health:  healthHandler,
+		auth:    authMod.HTTPHandler,
+		users:   usersMod.HTTPHandler,
+		catalog: catalogMod.HTTPHandler,
 	}
 
 	router, err := httpserver.NewRouter(cfg, log, composed, authMod.TokenParser)

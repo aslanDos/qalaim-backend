@@ -22,6 +22,8 @@ import (
 	"qalaim-backend/internal/config"
 	"qalaim-backend/internal/modules/auth"
 	authhttp "qalaim-backend/internal/modules/auth/delivery/http"
+	"qalaim-backend/internal/modules/catalog"
+	cataloghttp "qalaim-backend/internal/modules/catalog/delivery/http"
 	"qalaim-backend/internal/modules/users"
 	usershttp "qalaim-backend/internal/modules/users/delivery/http"
 	"qalaim-backend/internal/platform/database"
@@ -33,9 +35,10 @@ import (
 )
 
 type integrationServer struct {
-	health *health.Handler
-	auth   *authhttp.Handler
-	users  *usershttp.Handler
+	health  *health.Handler
+	auth    *authhttp.Handler
+	users   *usershttp.Handler
+	catalog *cataloghttp.Handler
 }
 
 func (s *integrationServer) GetHealthLive(ctx context.Context, req generated.GetHealthLiveRequestObject) (generated.GetHealthLiveResponseObject, error) {
@@ -61,6 +64,36 @@ func (s *integrationServer) ChangePassword(ctx context.Context, req generated.Ch
 }
 func (s *integrationServer) GetCurrentUser(ctx context.Context, req generated.GetCurrentUserRequestObject) (generated.GetCurrentUserResponseObject, error) {
 	return s.users.GetCurrentUser(ctx, req)
+}
+func (s *integrationServer) ListCatalogCategories(ctx context.Context, req generated.ListCatalogCategoriesRequestObject) (generated.ListCatalogCategoriesResponseObject, error) {
+	return s.catalog.ListCatalogCategories(ctx, req)
+}
+func (s *integrationServer) CreateCatalogCategory(ctx context.Context, req generated.CreateCatalogCategoryRequestObject) (generated.CreateCatalogCategoryResponseObject, error) {
+	return s.catalog.CreateCatalogCategory(ctx, req)
+}
+func (s *integrationServer) GetCatalogCategory(ctx context.Context, req generated.GetCatalogCategoryRequestObject) (generated.GetCatalogCategoryResponseObject, error) {
+	return s.catalog.GetCatalogCategory(ctx, req)
+}
+func (s *integrationServer) UpdateCatalogCategory(ctx context.Context, req generated.UpdateCatalogCategoryRequestObject) (generated.UpdateCatalogCategoryResponseObject, error) {
+	return s.catalog.UpdateCatalogCategory(ctx, req)
+}
+func (s *integrationServer) DeleteCatalogCategory(ctx context.Context, req generated.DeleteCatalogCategoryRequestObject) (generated.DeleteCatalogCategoryResponseObject, error) {
+	return s.catalog.DeleteCatalogCategory(ctx, req)
+}
+func (s *integrationServer) ListCatalogItems(ctx context.Context, req generated.ListCatalogItemsRequestObject) (generated.ListCatalogItemsResponseObject, error) {
+	return s.catalog.ListCatalogItems(ctx, req)
+}
+func (s *integrationServer) CreateCatalogItem(ctx context.Context, req generated.CreateCatalogItemRequestObject) (generated.CreateCatalogItemResponseObject, error) {
+	return s.catalog.CreateCatalogItem(ctx, req)
+}
+func (s *integrationServer) GetCatalogItem(ctx context.Context, req generated.GetCatalogItemRequestObject) (generated.GetCatalogItemResponseObject, error) {
+	return s.catalog.GetCatalogItem(ctx, req)
+}
+func (s *integrationServer) UpdateCatalogItem(ctx context.Context, req generated.UpdateCatalogItemRequestObject) (generated.UpdateCatalogItemResponseObject, error) {
+	return s.catalog.UpdateCatalogItem(ctx, req)
+}
+func (s *integrationServer) DeleteCatalogItem(ctx context.Context, req generated.DeleteCatalogItemRequestObject) (generated.DeleteCatalogItemResponseObject, error) {
+	return s.catalog.DeleteCatalogItem(ctx, req)
 }
 
 func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
@@ -137,11 +170,13 @@ func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 	// Wire modules and HTTP router.
 	usersMod := users.NewModule(pool)
 	authMod := auth.NewModule(pool, cfg.Auth, usersMod)
+	catalogMod := catalog.NewModule(pool)
 	healthHandler := health.NewHandler(pool, cfg.Database.HealthTimeout, log)
 	router, err := httpserver.NewRouter(cfg, log, &integrationServer{
-		health: healthHandler,
-		auth:   authMod.HTTPHandler,
-		users:  usersMod.HTTPHandler,
+		health:  healthHandler,
+		auth:    authMod.HTTPHandler,
+		users:   usersMod.HTTPHandler,
+		catalog: catalogMod.HTTPHandler,
 	}, authMod.TokenParser)
 	require.NoError(t, err)
 
@@ -237,6 +272,70 @@ func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 		"refresh_token": newLoginResp.RefreshToken,
 	}, "")
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+
+	// 10. Catalog CRUD, search, filtering, and user isolation.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/catalog/categories", map[string]string{
+		"name":        "Footwear",
+		"description": "Running and casual shoes",
+	}, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var catResp generated.CatalogCategory
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &catResp))
+	assert.Equal(t, "Footwear", catResp.Name)
+
+	// Case-insensitive duplicate category name -> 409 Conflict.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/catalog/categories", map[string]string{
+		"name": "footwear",
+	}, newLoginResp.AccessToken)
+	assert.Equal(t, http.StatusConflict, rec.Code)
+
+	// Create catalog item linked to category.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/catalog/items", map[string]any{
+		"category_id": catResp.Id.String(),
+		"title":       "Pegasus 41",
+		"url":         "https://example.com/pegasus-41",
+		"price_minor": 14000,
+		"currency":    "USD",
+		"store":       "Nike",
+		"notes":       "Wait for seasonal sale",
+	}, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var itemResp generated.CatalogItem
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &itemResp))
+	assert.Equal(t, "Pegasus 41", itemResp.Title)
+	require.NotNil(t, itemResp.CategoryId)
+	assert.Equal(t, catResp.Id, *itemResp.CategoryId)
+
+	// Search items by query and store.
+	rec = doJSON(t, router, http.MethodGet, "/api/v1/catalog/items?q=pegasus&store=nike", nil, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusOK, rec.Code)
+	var listResp generated.CatalogItemListResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &listResp))
+	assert.Equal(t, int64(1), listResp.Total)
+	require.Len(t, listResp.Items, 1)
+
+	// Register second user and verify isolation (cannot access Alice's category or item).
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/auth/register", map[string]string{
+		"email":    "bob@example.com",
+		"password": "bob-password-123",
+	}, "")
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var bobResp generated.AuthResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &bobResp))
+
+	rec = doJSON(t, router, http.MethodGet, "/api/v1/catalog/items/"+itemResp.Id.String(), nil, bobResp.AccessToken)
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+
+	// Delete Alice's category -> 204, item remains uncategorized.
+	rec = doJSON(t, router, http.MethodDelete, "/api/v1/catalog/categories/"+catResp.Id.String(), nil, newLoginResp.AccessToken)
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+
+	rec = doJSON(t, router, http.MethodGet, "/api/v1/catalog/items?uncategorized=true", nil, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &listResp))
+	assert.Equal(t, int64(1), listResp.Total)
+	require.Len(t, listResp.Items, 1)
+	assert.Nil(t, listResp.Items[0].CategoryId)
 }
 
 func doJSON(t *testing.T, h http.Handler, method, path string, body any, bearer string) *httptest.ResponseRecorder {

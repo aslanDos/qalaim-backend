@@ -18,6 +18,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/runtime"
 	strictnethttp "github.com/oapi-codegen/runtime/strictmiddleware/nethttp"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -37,10 +38,65 @@ type AuthResponse struct {
 	User         UserProfile `json:"user"`
 }
 
+// CatalogCategory defines model for CatalogCategory.
+type CatalogCategory struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+}
+
+// CatalogCategoryListResponse defines model for CatalogCategoryListResponse.
+type CatalogCategoryListResponse struct {
+	Categories []CatalogCategory `json:"categories"`
+}
+
+// CatalogItem defines model for CatalogItem.
+type CatalogItem struct {
+	CategoryId *openapi_types.UUID `json:"category_id"`
+	CreatedAt  time.Time           `json:"created_at"`
+	Currency   *string             `json:"currency"`
+	Id         openapi_types.UUID  `json:"id"`
+	ImageUrl   string              `json:"image_url"`
+	Notes      string              `json:"notes"`
+	PriceMinor *int64              `json:"price_minor"`
+	Store      string              `json:"store"`
+	Title      string              `json:"title"`
+	UpdatedAt  time.Time           `json:"updated_at"`
+	Url        string              `json:"url"`
+}
+
+// CatalogItemListResponse defines model for CatalogItemListResponse.
+type CatalogItemListResponse struct {
+	Items  []CatalogItem `json:"items"`
+	Limit  int           `json:"limit"`
+	Offset int           `json:"offset"`
+	Total  int64         `json:"total"`
+}
+
 // ChangePasswordRequest defines model for ChangePasswordRequest.
 type ChangePasswordRequest struct {
 	CurrentPassword string `json:"current_password"`
 	NewPassword     string `json:"new_password"`
+}
+
+// CreateCatalogCategoryRequest defines model for CreateCatalogCategoryRequest.
+type CreateCatalogCategoryRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+}
+
+// CreateCatalogItemRequest defines model for CreateCatalogItemRequest.
+type CreateCatalogItemRequest struct {
+	CategoryId *openapi_types.UUID `json:"category_id"`
+	Currency   *string             `json:"currency"`
+	ImageUrl   *string             `json:"image_url,omitempty"`
+	Notes      *string             `json:"notes,omitempty"`
+	PriceMinor *int64              `json:"price_minor"`
+	Store      *string             `json:"store,omitempty"`
+	Title      string              `json:"title"`
+	Url        *string             `json:"url,omitempty"`
 }
 
 // HealthLiveResponse defines model for HealthLiveResponse.
@@ -85,6 +141,26 @@ type RegisterRequest struct {
 	Password string              `json:"password"`
 }
 
+// UpdateCatalogCategoryRequest defines model for UpdateCatalogCategoryRequest.
+type UpdateCatalogCategoryRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+}
+
+// UpdateCatalogItemRequest defines model for UpdateCatalogItemRequest.
+type UpdateCatalogItemRequest struct {
+	CategoryId    *openapi_types.UUID `json:"category_id"`
+	ClearCategory *bool               `json:"clear_category,omitempty"`
+	ClearPrice    *bool               `json:"clear_price,omitempty"`
+	Currency      *string             `json:"currency"`
+	ImageUrl      *string             `json:"image_url,omitempty"`
+	Notes         *string             `json:"notes,omitempty"`
+	PriceMinor    *int64              `json:"price_minor"`
+	Store         *string             `json:"store,omitempty"`
+	Title         *string             `json:"title,omitempty"`
+	Url           *string             `json:"url,omitempty"`
+}
+
 // UserProfile defines model for UserProfile.
 type UserProfile struct {
 	CreatedAt time.Time           `json:"created_at"`
@@ -111,6 +187,23 @@ type Unauthorized = ProblemDetails
 // ValidationFailed RFC 9457 Problem Details error response.
 type ValidationFailed = ProblemDetails
 
+// ListCatalogItemsParams defines parameters for ListCatalogItems.
+type ListCatalogItemsParams struct {
+	// Q Search query matched against title, store, and notes
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// CategoryId Filter by category ID
+	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// Uncategorized When true, return only items without a category
+	Uncategorized *bool `form:"uncategorized,omitempty" json:"uncategorized,omitempty"`
+
+	// Store Filter by exact store/brand name (case-insensitive)
+	Store  *string `form:"store,omitempty" json:"store,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
 
@@ -125,6 +218,18 @@ type RefreshTokenJSONRequestBody = RefreshTokenRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest
+
+// CreateCatalogCategoryJSONRequestBody defines body for CreateCatalogCategory for application/json ContentType.
+type CreateCatalogCategoryJSONRequestBody = CreateCatalogCategoryRequest
+
+// UpdateCatalogCategoryJSONRequestBody defines body for UpdateCatalogCategory for application/json ContentType.
+type UpdateCatalogCategoryJSONRequestBody = UpdateCatalogCategoryRequest
+
+// CreateCatalogItemJSONRequestBody defines body for CreateCatalogItem for application/json ContentType.
+type CreateCatalogItemJSONRequestBody = CreateCatalogItemRequest
+
+// UpdateCatalogItemJSONRequestBody defines body for UpdateCatalogItem for application/json ContentType.
+type UpdateCatalogItemJSONRequestBody = UpdateCatalogItemRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -143,6 +248,36 @@ type ServerInterface interface {
 	// Register a new user account
 	// (POST /api/v1/auth/register)
 	Register(w http.ResponseWriter, r *http.Request)
+	// List user catalog categories
+	// (GET /api/v1/catalog/categories)
+	ListCatalogCategories(w http.ResponseWriter, r *http.Request)
+	// Create a catalog category
+	// (POST /api/v1/catalog/categories)
+	CreateCatalogCategory(w http.ResponseWriter, r *http.Request)
+	// Delete a catalog category
+	// (DELETE /api/v1/catalog/categories/{categoryId})
+	DeleteCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID)
+	// Get a catalog category by ID
+	// (GET /api/v1/catalog/categories/{categoryId})
+	GetCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID)
+	// Update a catalog category
+	// (PATCH /api/v1/catalog/categories/{categoryId})
+	UpdateCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID)
+	// List user catalog items with search, filtering, and pagination
+	// (GET /api/v1/catalog/items)
+	ListCatalogItems(w http.ResponseWriter, r *http.Request, params ListCatalogItemsParams)
+	// Create a catalog item
+	// (POST /api/v1/catalog/items)
+	CreateCatalogItem(w http.ResponseWriter, r *http.Request)
+	// Delete a catalog item
+	// (DELETE /api/v1/catalog/items/{itemId})
+	DeleteCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+	// Get a catalog item by ID
+	// (GET /api/v1/catalog/items/{itemId})
+	GetCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+	// Update a catalog item
+	// (PATCH /api/v1/catalog/items/{itemId})
+	UpdateCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
 	// Get current authenticated user profile
 	// (GET /api/v1/users/me)
 	GetCurrentUser(w http.ResponseWriter, r *http.Request)
@@ -185,6 +320,66 @@ func (_ Unimplemented) RefreshToken(w http.ResponseWriter, r *http.Request) {
 // Register a new user account
 // (POST /api/v1/auth/register)
 func (_ Unimplemented) Register(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// List user catalog categories
+// (GET /api/v1/catalog/categories)
+func (_ Unimplemented) ListCatalogCategories(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Create a catalog category
+// (POST /api/v1/catalog/categories)
+func (_ Unimplemented) CreateCatalogCategory(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Delete a catalog category
+// (DELETE /api/v1/catalog/categories/{categoryId})
+func (_ Unimplemented) DeleteCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Get a catalog category by ID
+// (GET /api/v1/catalog/categories/{categoryId})
+func (_ Unimplemented) GetCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Update a catalog category
+// (PATCH /api/v1/catalog/categories/{categoryId})
+func (_ Unimplemented) UpdateCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// List user catalog items with search, filtering, and pagination
+// (GET /api/v1/catalog/items)
+func (_ Unimplemented) ListCatalogItems(w http.ResponseWriter, r *http.Request, params ListCatalogItemsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Create a catalog item
+// (POST /api/v1/catalog/items)
+func (_ Unimplemented) CreateCatalogItem(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Delete a catalog item
+// (DELETE /api/v1/catalog/items/{itemId})
+func (_ Unimplemented) DeleteCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Get a catalog item by ID
+// (GET /api/v1/catalog/items/{itemId})
+func (_ Unimplemented) GetCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Update a catalog item
+// (PATCH /api/v1/catalog/items/{itemId})
+func (_ Unimplemented) UpdateCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -282,6 +477,325 @@ func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Register(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCatalogCategories operation middleware
+func (siw *ServerInterfaceWrapper) ListCatalogCategories(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCatalogCategories(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCatalogCategory operation middleware
+func (siw *ServerInterfaceWrapper) CreateCatalogCategory(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCatalogCategory(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCatalogCategory operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCatalogCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", chi.URLParam(r, "categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCatalogCategory(w, r, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCatalogCategory operation middleware
+func (siw *ServerInterfaceWrapper) GetCatalogCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", chi.URLParam(r, "categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCatalogCategory(w, r, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCatalogCategory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCatalogCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", chi.URLParam(r, "categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCatalogCategory(w, r, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCatalogItems operation middleware
+func (siw *ServerInterfaceWrapper) ListCatalogItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCatalogItemsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "q", r.URL.Query(), &params.Q)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "category_id", r.URL.Query(), &params.CategoryId)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "uncategorized" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "uncategorized", r.URL.Query(), &params.Uncategorized)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uncategorized", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "store" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "store", r.URL.Query(), &params.Store)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", r.URL.Query(), &params.Limit)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "offset", r.URL.Query(), &params.Offset)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCatalogItems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCatalogItem operation middleware
+func (siw *ServerInterfaceWrapper) CreateCatalogItem(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCatalogItem(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCatalogItem operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCatalogItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCatalogItem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCatalogItem operation middleware
+func (siw *ServerInterfaceWrapper) GetCatalogItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCatalogItem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCatalogItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCatalogItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCatalogItem(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -466,6 +980,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/register", wrapper.Register)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/catalog/categories", wrapper.ListCatalogCategories)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/catalog/categories", wrapper.CreateCatalogCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/catalog/categories/{categoryId}", wrapper.DeleteCatalogCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/catalog/categories/{categoryId}", wrapper.GetCatalogCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/catalog/categories/{categoryId}", wrapper.UpdateCatalogCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/catalog/items", wrapper.ListCatalogItems)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/catalog/items", wrapper.CreateCatalogItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/catalog/items/{itemId}", wrapper.DeleteCatalogItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/catalog/items/{itemId}", wrapper.GetCatalogItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/catalog/items/{itemId}", wrapper.UpdateCatalogItem)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/users/me", wrapper.GetCurrentUser)
@@ -696,6 +1240,494 @@ func (response Register422ApplicationProblemPlusJSONResponse) VisitRegisterRespo
 	return json.NewEncoder(w).Encode(response)
 }
 
+type ListCatalogCategoriesRequestObject struct {
+}
+
+type ListCatalogCategoriesResponseObject interface {
+	VisitListCatalogCategoriesResponse(w http.ResponseWriter) error
+}
+
+type ListCatalogCategories200JSONResponse CatalogCategoryListResponse
+
+func (response ListCatalogCategories200JSONResponse) VisitListCatalogCategoriesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ListCatalogCategories401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCatalogCategories401ApplicationProblemPlusJSONResponse) VisitListCatalogCategoriesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogCategoryRequestObject struct {
+	Body *CreateCatalogCategoryJSONRequestBody
+}
+
+type CreateCatalogCategoryResponseObject interface {
+	VisitCreateCatalogCategoryResponse(w http.ResponseWriter) error
+}
+
+type CreateCatalogCategory201JSONResponse CatalogCategory
+
+func (response CreateCatalogCategory201JSONResponse) VisitCreateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogCategory400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCatalogCategory400ApplicationProblemPlusJSONResponse) VisitCreateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCatalogCategory401ApplicationProblemPlusJSONResponse) VisitCreateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogCategory409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCatalogCategory409ApplicationProblemPlusJSONResponse) VisitCreateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogCategory422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCatalogCategory422ApplicationProblemPlusJSONResponse) VisitCreateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCatalogCategoryRequestObject struct {
+	CategoryId openapi_types.UUID `json:"categoryId"`
+}
+
+type DeleteCatalogCategoryResponseObject interface {
+	VisitDeleteCatalogCategoryResponse(w http.ResponseWriter) error
+}
+
+type DeleteCatalogCategory204Response struct {
+}
+
+func (response DeleteCatalogCategory204Response) VisitDeleteCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCatalogCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCatalogCategory401ApplicationProblemPlusJSONResponse) VisitDeleteCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCatalogCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCatalogCategory404ApplicationProblemPlusJSONResponse) VisitDeleteCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCatalogCategoryRequestObject struct {
+	CategoryId openapi_types.UUID `json:"categoryId"`
+}
+
+type GetCatalogCategoryResponseObject interface {
+	VisitGetCatalogCategoryResponse(w http.ResponseWriter) error
+}
+
+type GetCatalogCategory200JSONResponse CatalogCategory
+
+func (response GetCatalogCategory200JSONResponse) VisitGetCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCatalogCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCatalogCategory401ApplicationProblemPlusJSONResponse) VisitGetCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCatalogCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCatalogCategory404ApplicationProblemPlusJSONResponse) VisitGetCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogCategoryRequestObject struct {
+	CategoryId openapi_types.UUID `json:"categoryId"`
+	Body       *UpdateCatalogCategoryJSONRequestBody
+}
+
+type UpdateCatalogCategoryResponseObject interface {
+	VisitUpdateCatalogCategoryResponse(w http.ResponseWriter) error
+}
+
+type UpdateCatalogCategory200JSONResponse CatalogCategory
+
+func (response UpdateCatalogCategory200JSONResponse) VisitUpdateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogCategory400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogCategory400ApplicationProblemPlusJSONResponse) VisitUpdateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogCategory401ApplicationProblemPlusJSONResponse) VisitUpdateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogCategory404ApplicationProblemPlusJSONResponse) VisitUpdateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogCategory409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogCategory409ApplicationProblemPlusJSONResponse) VisitUpdateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogCategory422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogCategory422ApplicationProblemPlusJSONResponse) VisitUpdateCatalogCategoryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ListCatalogItemsRequestObject struct {
+	Params ListCatalogItemsParams
+}
+
+type ListCatalogItemsResponseObject interface {
+	VisitListCatalogItemsResponse(w http.ResponseWriter) error
+}
+
+type ListCatalogItems200JSONResponse CatalogItemListResponse
+
+func (response ListCatalogItems200JSONResponse) VisitListCatalogItemsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ListCatalogItems400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCatalogItems400ApplicationProblemPlusJSONResponse) VisitListCatalogItemsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ListCatalogItems401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCatalogItems401ApplicationProblemPlusJSONResponse) VisitListCatalogItemsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ListCatalogItems422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCatalogItems422ApplicationProblemPlusJSONResponse) VisitListCatalogItemsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogItemRequestObject struct {
+	Body *CreateCatalogItemJSONRequestBody
+}
+
+type CreateCatalogItemResponseObject interface {
+	VisitCreateCatalogItemResponse(w http.ResponseWriter) error
+}
+
+type CreateCatalogItem201JSONResponse CatalogItem
+
+func (response CreateCatalogItem201JSONResponse) VisitCreateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCatalogItem400ApplicationProblemPlusJSONResponse) VisitCreateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCatalogItem401ApplicationProblemPlusJSONResponse) VisitCreateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCatalogItem404ApplicationProblemPlusJSONResponse) VisitCreateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCatalogItem422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCatalogItem422ApplicationProblemPlusJSONResponse) VisitCreateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCatalogItemRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+}
+
+type DeleteCatalogItemResponseObject interface {
+	VisitDeleteCatalogItemResponse(w http.ResponseWriter) error
+}
+
+type DeleteCatalogItem204Response struct {
+}
+
+func (response DeleteCatalogItem204Response) VisitDeleteCatalogItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCatalogItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCatalogItem401ApplicationProblemPlusJSONResponse) VisitDeleteCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCatalogItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCatalogItem404ApplicationProblemPlusJSONResponse) VisitDeleteCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCatalogItemRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+}
+
+type GetCatalogItemResponseObject interface {
+	VisitGetCatalogItemResponse(w http.ResponseWriter) error
+}
+
+type GetCatalogItem200JSONResponse CatalogItem
+
+func (response GetCatalogItem200JSONResponse) VisitGetCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCatalogItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCatalogItem401ApplicationProblemPlusJSONResponse) VisitGetCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCatalogItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCatalogItem404ApplicationProblemPlusJSONResponse) VisitGetCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogItemRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+	Body   *UpdateCatalogItemJSONRequestBody
+}
+
+type UpdateCatalogItemResponseObject interface {
+	VisitUpdateCatalogItemResponse(w http.ResponseWriter) error
+}
+
+type UpdateCatalogItem200JSONResponse CatalogItem
+
+func (response UpdateCatalogItem200JSONResponse) VisitUpdateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogItem400ApplicationProblemPlusJSONResponse) VisitUpdateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogItem401ApplicationProblemPlusJSONResponse) VisitUpdateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogItem404ApplicationProblemPlusJSONResponse) VisitUpdateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateCatalogItem422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCatalogItem422ApplicationProblemPlusJSONResponse) VisitUpdateCatalogItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type GetCurrentUserRequestObject struct {
 }
 
@@ -794,6 +1826,36 @@ type StrictServerInterface interface {
 	// Register a new user account
 	// (POST /api/v1/auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
+	// List user catalog categories
+	// (GET /api/v1/catalog/categories)
+	ListCatalogCategories(ctx context.Context, request ListCatalogCategoriesRequestObject) (ListCatalogCategoriesResponseObject, error)
+	// Create a catalog category
+	// (POST /api/v1/catalog/categories)
+	CreateCatalogCategory(ctx context.Context, request CreateCatalogCategoryRequestObject) (CreateCatalogCategoryResponseObject, error)
+	// Delete a catalog category
+	// (DELETE /api/v1/catalog/categories/{categoryId})
+	DeleteCatalogCategory(ctx context.Context, request DeleteCatalogCategoryRequestObject) (DeleteCatalogCategoryResponseObject, error)
+	// Get a catalog category by ID
+	// (GET /api/v1/catalog/categories/{categoryId})
+	GetCatalogCategory(ctx context.Context, request GetCatalogCategoryRequestObject) (GetCatalogCategoryResponseObject, error)
+	// Update a catalog category
+	// (PATCH /api/v1/catalog/categories/{categoryId})
+	UpdateCatalogCategory(ctx context.Context, request UpdateCatalogCategoryRequestObject) (UpdateCatalogCategoryResponseObject, error)
+	// List user catalog items with search, filtering, and pagination
+	// (GET /api/v1/catalog/items)
+	ListCatalogItems(ctx context.Context, request ListCatalogItemsRequestObject) (ListCatalogItemsResponseObject, error)
+	// Create a catalog item
+	// (POST /api/v1/catalog/items)
+	CreateCatalogItem(ctx context.Context, request CreateCatalogItemRequestObject) (CreateCatalogItemResponseObject, error)
+	// Delete a catalog item
+	// (DELETE /api/v1/catalog/items/{itemId})
+	DeleteCatalogItem(ctx context.Context, request DeleteCatalogItemRequestObject) (DeleteCatalogItemResponseObject, error)
+	// Get a catalog item by ID
+	// (GET /api/v1/catalog/items/{itemId})
+	GetCatalogItem(ctx context.Context, request GetCatalogItemRequestObject) (GetCatalogItemResponseObject, error)
+	// Update a catalog item
+	// (PATCH /api/v1/catalog/items/{itemId})
+	UpdateCatalogItem(ctx context.Context, request UpdateCatalogItemRequestObject) (UpdateCatalogItemResponseObject, error)
 	// Get current authenticated user profile
 	// (GET /api/v1/users/me)
 	GetCurrentUser(ctx context.Context, request GetCurrentUserRequestObject) (GetCurrentUserResponseObject, error)
@@ -989,6 +2051,288 @@ func (sh *strictHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListCatalogCategories operation middleware
+func (sh *strictHandler) ListCatalogCategories(w http.ResponseWriter, r *http.Request) {
+	var request ListCatalogCategoriesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListCatalogCategories(ctx, request.(ListCatalogCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCatalogCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCatalogCategoriesResponseObject); ok {
+		if err := validResponse.VisitListCatalogCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCatalogCategory operation middleware
+func (sh *strictHandler) CreateCatalogCategory(w http.ResponseWriter, r *http.Request) {
+	var request CreateCatalogCategoryRequestObject
+
+	var body CreateCatalogCategoryJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateCatalogCategory(ctx, request.(CreateCatalogCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCatalogCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCatalogCategoryResponseObject); ok {
+		if err := validResponse.VisitCreateCatalogCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCatalogCategory operation middleware
+func (sh *strictHandler) DeleteCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID) {
+	var request DeleteCatalogCategoryRequestObject
+
+	request.CategoryId = categoryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteCatalogCategory(ctx, request.(DeleteCatalogCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCatalogCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCatalogCategoryResponseObject); ok {
+		if err := validResponse.VisitDeleteCatalogCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCatalogCategory operation middleware
+func (sh *strictHandler) GetCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID) {
+	var request GetCatalogCategoryRequestObject
+
+	request.CategoryId = categoryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetCatalogCategory(ctx, request.(GetCatalogCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCatalogCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCatalogCategoryResponseObject); ok {
+		if err := validResponse.VisitGetCatalogCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCatalogCategory operation middleware
+func (sh *strictHandler) UpdateCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID) {
+	var request UpdateCatalogCategoryRequestObject
+
+	request.CategoryId = categoryId
+
+	var body UpdateCatalogCategoryJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateCatalogCategory(ctx, request.(UpdateCatalogCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCatalogCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCatalogCategoryResponseObject); ok {
+		if err := validResponse.VisitUpdateCatalogCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCatalogItems operation middleware
+func (sh *strictHandler) ListCatalogItems(w http.ResponseWriter, r *http.Request, params ListCatalogItemsParams) {
+	var request ListCatalogItemsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListCatalogItems(ctx, request.(ListCatalogItemsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCatalogItems")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCatalogItemsResponseObject); ok {
+		if err := validResponse.VisitListCatalogItemsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCatalogItem operation middleware
+func (sh *strictHandler) CreateCatalogItem(w http.ResponseWriter, r *http.Request) {
+	var request CreateCatalogItemRequestObject
+
+	var body CreateCatalogItemJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateCatalogItem(ctx, request.(CreateCatalogItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCatalogItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCatalogItemResponseObject); ok {
+		if err := validResponse.VisitCreateCatalogItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCatalogItem operation middleware
+func (sh *strictHandler) DeleteCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request DeleteCatalogItemRequestObject
+
+	request.ItemId = itemId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteCatalogItem(ctx, request.(DeleteCatalogItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCatalogItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCatalogItemResponseObject); ok {
+		if err := validResponse.VisitDeleteCatalogItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCatalogItem operation middleware
+func (sh *strictHandler) GetCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request GetCatalogItemRequestObject
+
+	request.ItemId = itemId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetCatalogItem(ctx, request.(GetCatalogItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCatalogItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCatalogItemResponseObject); ok {
+		if err := validResponse.VisitGetCatalogItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCatalogItem operation middleware
+func (sh *strictHandler) UpdateCatalogItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request UpdateCatalogItemRequestObject
+
+	request.ItemId = itemId
+
+	var body UpdateCatalogItemJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateCatalogItem(ctx, request.(UpdateCatalogItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCatalogItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCatalogItemResponseObject); ok {
+		if err := validResponse.VisitUpdateCatalogItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetCurrentUser operation middleware
 func (sh *strictHandler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	var request GetCurrentUserRequestObject
@@ -1064,34 +2408,52 @@ func (sh *strictHandler) GetHealthReady(w http.ResponseWriter, r *http.Request) 
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

@@ -15,6 +15,8 @@ tags:
     description: Authentication and token lifecycle
   - name: Users
     description: Authenticated user profile
+  - name: Catalog
+    description: Personal shopping catalog categories and saved items
 paths:
   /health/live:
     get:
@@ -183,6 +185,305 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/catalog/categories:
+    get:
+      summary: List user catalog categories
+      operationId: listCatalogCategories
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of user catalog categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategoryListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Create a catalog category
+      operationId: createCatalogCategory
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCatalogCategoryRequest"
+      responses:
+        "201":
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+  /api/v1/catalog/categories/{categoryId}:
+    get:
+      summary: Get a catalog category by ID
+      operationId: getCatalogCategory
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Catalog category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategory"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Update a catalog category
+      operationId: updateCatalogCategory
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCatalogCategoryRequest"
+      responses:
+        "200":
+          description: Category updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      summary: Delete a catalog category
+      operationId: deleteCatalogCategory
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Category deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/catalog/items:
+    get:
+      summary: List user catalog items with search, filtering, and pagination
+      operationId: listCatalogItems
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          description: Search query matched against title, store, and notes
+          schema:
+            type: string
+        - name: category_id
+          in: query
+          description: Filter by category ID
+          schema:
+            type: string
+            format: uuid
+        - name: uncategorized
+          in: query
+          description: When true, return only items without a category
+          schema:
+            type: boolean
+        - name: store
+          in: query
+          description: Filter by exact store/brand name (case-insensitive)
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated list of catalog items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItemListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      summary: Create a catalog item
+      operationId: createCatalogItem
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCatalogItemRequest"
+      responses:
+        "201":
+          description: Catalog item created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+  /api/v1/catalog/items/{itemId}:
+    get:
+      summary: Get a catalog item by ID
+      operationId: getCatalogItem
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Catalog item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Update a catalog item
+      operationId: updateCatalogItem
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCatalogItemRequest"
+      responses:
+        "200":
+          description: Catalog item updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      summary: Delete a catalog item
+      operationId: deleteCatalogItem
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Catalog item deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -308,6 +609,204 @@ components:
           example: 900
         user:
           $ref: "#/components/schemas/UserProfile"
+    CatalogCategory:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Footwear
+        description:
+          type: string
+          example: Running and casual shoes
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CatalogCategoryListResponse:
+      type: object
+      required:
+        - categories
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogCategory"
+    CreateCatalogCategoryRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Footwear
+        description:
+          type: string
+          maxLength: 500
+          example: Running and casual shoes
+    UpdateCatalogCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+    CatalogItem:
+      type: object
+      required:
+        - id
+        - title
+        - url
+        - store
+        - image_url
+        - notes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+          example: Pegasus 41 Running Shoes
+        url:
+          type: string
+          example: https://example.com/products/pegasus-41
+        price_minor:
+          type: integer
+          format: int64
+          nullable: true
+          example: 14000
+        currency:
+          type: string
+          nullable: true
+          example: USD
+        store:
+          type: string
+          example: Nike
+        image_url:
+          type: string
+          example: https://example.com/images/pegasus-41.jpg
+        notes:
+          type: string
+          example: Wait for seasonal discount
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CatalogItemListResponse:
+      type: object
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogItem"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+    CreateCatalogItemRequest:
+      type: object
+      required:
+        - title
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: Pegasus 41 Running Shoes
+        url:
+          type: string
+          maxLength: 2048
+        price_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          nullable: true
+        store:
+          type: string
+          maxLength: 120
+        image_url:
+          type: string
+          maxLength: 2048
+        notes:
+          type: string
+          maxLength: 2000
+    UpdateCatalogItemRequest:
+      type: object
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        clear_category:
+          type: boolean
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        url:
+          type: string
+          maxLength: 2048
+        price_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          nullable: true
+        clear_price:
+          type: boolean
+        store:
+          type: string
+          maxLength: 120
+        image_url:
+          type: string
+          maxLength: 2048
+        notes:
+          type: string
+          maxLength: 2000
     ProblemDetails:
       type: object
       description: RFC 9457 Problem Details error response.

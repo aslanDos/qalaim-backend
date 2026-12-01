@@ -17,6 +17,30 @@ type AuthCredential struct {
 	UpdatedAt    time.Time
 }
 
+type CatalogCategory struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Name        string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type CatalogItem struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	CategoryID pgtype.UUID
+	Title      string
+	Url        string
+	PriceMinor pgtype.Int8
+	Currency   pgtype.Text
+	Store      string
+	ImageUrl   string
+	Notes      string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type RefreshToken struct {
 	ID           uuid.UUID
 	UserID       uuid.UUID
