@@ -4,6 +4,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"qalaim-backend/internal/modules/catalog/application/command"
+	"qalaim-backend/internal/modules/catalog/application/port"
 	"qalaim-backend/internal/modules/catalog/application/query"
 	cataloghttp "qalaim-backend/internal/modules/catalog/delivery/http"
 	"qalaim-backend/internal/modules/catalog/infrastructure/postgres"
@@ -15,7 +16,7 @@ type Module struct {
 }
 
 // NewModule constructs the catalog module using manual dependency injection.
-func NewModule(pool *pgxpool.Pool) *Module {
+func NewModule(pool *pgxpool.Pool, imageStorage port.ImageStorage, maxImageBytes int64) *Module {
 	categoryRepo := postgres.NewCategoryRepository(pool)
 	itemRepo := postgres.NewItemRepository(pool)
 
@@ -30,6 +31,7 @@ func NewModule(pool *pgxpool.Pool) *Module {
 	deleteItem := command.NewDeleteItemHandler(itemRepo)
 	getItem := query.NewGetItemHandler(itemRepo)
 	listItems := query.NewListItemsHandler(itemRepo)
+	uploadImage := command.NewUploadImageHandler(imageStorage, maxImageBytes)
 
 	handler := cataloghttp.NewHandler(
 		createCategory,
@@ -42,6 +44,7 @@ func NewModule(pool *pgxpool.Pool) *Module {
 		deleteItem,
 		getItem,
 		listItems,
+		uploadImage,
 	)
 
 	return &Module{

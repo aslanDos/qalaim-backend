@@ -28,6 +28,24 @@ type Config struct {
 	Logger   LoggerConfig
 	Worker   WorkerConfig
 	Auth     AuthConfig
+	S3       S3Config
+}
+
+// S3Config holds S3-compatible object storage configuration (e.g., AWS S3 or MinIO).
+type S3Config struct {
+	Endpoint      string
+	Region        string
+	Bucket        string
+	AccessKey     string
+	SecretKey     string
+	PublicBaseURL string
+	UsePathStyle  bool
+	MaxImageBytes int64
+}
+
+// Enabled reports whether object storage is configured.
+func (s S3Config) Enabled() bool {
+	return strings.TrimSpace(s.Bucket) != ""
 }
 
 // AuthConfig holds JWT and password hashing configuration.
@@ -156,6 +174,7 @@ func loadFromLookup(mode Mode, lookup lookupEnvFunc) (Config, error) {
 			RefreshTokenTTL: getDuration(lookup, "AUTH_REFRESH_TOKEN_TTL", 720*time.Hour, &errs),
 			BcryptCost:      getInt(lookup, "AUTH_BCRYPT_COST", 12, &errs),
 		},
+		S3: loadS3Config(lookup, &errs),
 	}
 
 	if err := validate(mode, cfg); err != nil {
@@ -207,6 +226,9 @@ func validate(mode Mode, cfg Config) error {
 			errs = append(errs, err)
 		}
 		if err := validateAuth(cfg.Auth, cfg.App.IsProduction()); err != nil {
+			errs = append(errs, err)
+		}
+		if err := validateS3(cfg.S3); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -307,6 +329,51 @@ func validateAuth(authCfg AuthConfig, isProduction bool) error {
 		errs = append(errs, errors.New("AUTH_BCRYPT_COST must be between 4 and 31"))
 	}
 
+	return errors.Join(errs...)
+}
+
+func loadS3Config(lookup lookupEnvFunc, errs *[]error) S3Config {
+	endpoint := getString(lookup, "S3_ENDPOINT", "")
+	return S3Config{
+		Endpoint:      endpoint,
+		Region:        getString(lookup, "S3_REGION", "us-east-1"),
+		Bucket:        getString(lookup, "S3_BUCKET", ""),
+		AccessKey:     getString(lookup, "S3_ACCESS_KEY", ""),
+		SecretKey:     getString(lookup, "S3_SECRET_KEY", ""),
+		PublicBaseURL: getString(lookup, "S3_PUBLIC_BASE_URL", ""),
+		UsePathStyle:  getBool(lookup, "S3_USE_PATH_STYLE", endpoint != "", errs),
+		MaxImageBytes: getInt64(lookup, "S3_MAX_IMAGE_BYTES", 5<<20, errs),
+	}
+}
+
+func validateS3(s3Cfg S3Config) error {
+	if !s3Cfg.Enabled() {
+		return nil
+	}
+
+	var errs []error
+	if strings.TrimSpace(s3Cfg.Region) == "" {
+		errs = append(errs, errors.New("S3_REGION is required when S3_BUCKET is set"))
+	}
+	if strings.TrimSpace(s3Cfg.AccessKey) == "" {
+		errs = append(errs, errors.New("S3_ACCESS_KEY is required when S3_BUCKET is set"))
+	}
+	if strings.TrimSpace(s3Cfg.SecretKey) == "" {
+		errs = append(errs, errors.New("S3_SECRET_KEY is required when S3_BUCKET is set"))
+	}
+	if s3Cfg.Endpoint != "" {
+		if parsed, err := url.Parse(s3Cfg.Endpoint); err != nil || parsed.Scheme == "" || parsed.Host == "" {
+			errs = append(errs, errors.New("S3_ENDPOINT must be a valid URL"))
+		}
+	}
+	if s3Cfg.PublicBaseURL != "" {
+		if parsed, err := url.Parse(s3Cfg.PublicBaseURL); err != nil || parsed.Scheme == "" || parsed.Host == "" {
+			errs = append(errs, errors.New("S3_PUBLIC_BASE_URL must be a valid URL"))
+		}
+	}
+	if s3Cfg.MaxImageBytes < 1 {
+		errs = append(errs, errors.New("S3_MAX_IMAGE_BYTES must be greater than 0"))
+	}
 	return errors.Join(errs...)
 }
 

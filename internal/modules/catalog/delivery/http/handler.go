@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"io"
 
 	"qalaim-backend/internal/modules/catalog/application/command"
 	"qalaim-backend/internal/modules/catalog/application/query"
@@ -20,11 +21,12 @@ type Handler struct {
 	getCategory    *query.GetCategoryHandler
 	listCategories *query.ListCategoriesHandler
 
-	createItem *command.CreateItemHandler
-	updateItem *command.UpdateItemHandler
-	deleteItem *command.DeleteItemHandler
-	getItem    *query.GetItemHandler
-	listItems  *query.ListItemsHandler
+	createItem  *command.CreateItemHandler
+	updateItem  *command.UpdateItemHandler
+	deleteItem  *command.DeleteItemHandler
+	getItem     *query.GetItemHandler
+	listItems   *query.ListItemsHandler
+	uploadImage *command.UploadImageHandler
 }
 
 // NewHandler constructs a catalog HTTP Handler.
@@ -39,6 +41,7 @@ func NewHandler(
 	deleteItem *command.DeleteItemHandler,
 	getItem *query.GetItemHandler,
 	listItems *query.ListItemsHandler,
+	uploadImage *command.UploadImageHandler,
 ) *Handler {
 	return &Handler{
 		createCategory: createCategory,
@@ -51,6 +54,7 @@ func NewHandler(
 		deleteItem:     deleteItem,
 		getItem:        getItem,
 		listItems:      listItems,
+		uploadImage:    uploadImage,
 	}
 }
 
@@ -373,6 +377,71 @@ func (h *Handler) DeleteCatalogItem(ctx context.Context, req generated.DeleteCat
 	return generated.DeleteCatalogItem204Response{}, nil
 }
 
+// UploadCatalogImage handles POST /api/v1/catalog/images.
+func (h *Handler) UploadCatalogImage(ctx context.Context, req generated.UploadCatalogImageRequestObject) (generated.UploadCatalogImageResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return generated.UploadCatalogImage401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: unauthorizedProb(ctx),
+		}, nil
+	}
+	if req.Body == nil {
+		return generated.UploadCatalogImage400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: badRequestProb(ctx, "Multipart form body is required."),
+		}, nil
+	}
+
+	var fileReader io.Reader
+	for {
+		part, err := req.Body.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return generated.UploadCatalogImage400ApplicationProblemPlusJSONResponse{
+				BadRequestApplicationProblemPlusJSONResponse: badRequestProb(ctx, "Invalid multipart form data."),
+			}, nil
+		}
+		if part.FormName() == "file" {
+			fileReader = part
+			break
+		}
+		_ = part.Close()
+	}
+
+	if fileReader == nil {
+		return generated.UploadCatalogImage400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: badRequestProb(ctx, "Form field 'file' is required."),
+		}, nil
+	}
+
+	res, err := h.uploadImage.Handle(ctx, command.UploadImageCommand{
+		UserID: userID,
+		Body:   fileReader,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrImageStorageDisabled):
+			return generated.UploadCatalogImage503ApplicationProblemPlusJSONResponse{
+				ServiceUnavailableApplicationProblemPlusJSONResponse: serviceUnavailableProb(ctx, "Image storage is not configured."),
+			}, nil
+		case isValidationError(err):
+			return generated.UploadCatalogImage422ApplicationProblemPlusJSONResponse{
+				ValidationFailedApplicationProblemPlusJSONResponse: validationProb(ctx, err.Error()),
+			}, nil
+		default:
+			return nil, err
+		}
+	}
+
+	return generated.UploadCatalogImage201JSONResponse{
+		Key:         res.Key,
+		Url:         res.URL,
+		ContentType: res.ContentType,
+		Size:        res.Size,
+	}, nil
+}
+
 func isValidationError(err error) bool {
 	return errors.Is(err, domain.ErrInvalidCategoryName) ||
 		errors.Is(err, domain.ErrInvalidDescription) ||
@@ -383,7 +452,10 @@ func isValidationError(err error) bool {
 		errors.Is(err, domain.ErrInvalidStore) ||
 		errors.Is(err, domain.ErrInvalidNotes) ||
 		errors.Is(err, domain.ErrInvalidPagination) ||
-		errors.Is(err, domain.ErrInvalidFilter)
+		errors.Is(err, domain.ErrInvalidFilter) ||
+		errors.Is(err, domain.ErrEmptyImage) ||
+		errors.Is(err, domain.ErrImageTooLarge) ||
+		errors.Is(err, domain.ErrUnsupportedImageType)
 }
 
 func unauthorizedProb(ctx context.Context) generated.UnauthorizedApplicationProblemPlusJSONResponse {
@@ -413,5 +485,11 @@ func conflictProb(ctx context.Context, detail string) generated.ConflictApplicat
 func validationProb(ctx context.Context, detail string) generated.ValidationFailedApplicationProblemPlusJSONResponse {
 	return generated.ValidationFailedApplicationProblemPlusJSONResponse(
 		toProblemDetails(ctx, problem.ValidationFailed(detail)),
+	)
+}
+
+func serviceUnavailableProb(ctx context.Context, detail string) generated.ServiceUnavailableApplicationProblemPlusJSONResponse {
+	return generated.ServiceUnavailableApplicationProblemPlusJSONResponse(
+		toProblemDetails(ctx, problem.ServiceUnavailable(detail)),
 	)
 }

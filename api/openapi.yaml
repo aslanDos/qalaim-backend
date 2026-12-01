@@ -484,6 +484,42 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/catalog/images:
+    post:
+      summary: Upload a catalog item image to object storage
+      operationId: uploadCatalogImage
+      tags:
+        - Catalog
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Image uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogImageUploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -807,6 +843,28 @@ components:
         notes:
           type: string
           maxLength: 2000
+    CatalogImageUploadResponse:
+      type: object
+      required:
+        - key
+        - url
+        - content_type
+        - size
+      properties:
+        key:
+          type: string
+          example: catalog/01950000-0000-7000-8000-000000000000/01950000-0000-7000-8000-000000000001.jpg
+        url:
+          type: string
+          format: uri
+          example: http://localhost:9000/qalaim/catalog/01950000-0000-7000-8000-000000000000/01950000-0000-7000-8000-000000000001.jpg
+        content_type:
+          type: string
+          example: image/jpeg
+        size:
+          type: integer
+          format: int64
+          example: 245760
     ProblemDetails:
       type: object
       description: RFC 9457 Problem Details error response.

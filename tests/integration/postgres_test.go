@@ -95,6 +95,9 @@ func (s *integrationServer) UpdateCatalogItem(ctx context.Context, req generated
 func (s *integrationServer) DeleteCatalogItem(ctx context.Context, req generated.DeleteCatalogItemRequestObject) (generated.DeleteCatalogItemResponseObject, error) {
 	return s.catalog.DeleteCatalogItem(ctx, req)
 }
+func (s *integrationServer) UploadCatalogImage(ctx context.Context, req generated.UploadCatalogImageRequestObject) (generated.UploadCatalogImageResponseObject, error) {
+	return s.catalog.UploadCatalogImage(ctx, req)
+}
 
 func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 	ctx := context.Background()
@@ -170,7 +173,7 @@ func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 	// Wire modules and HTTP router.
 	usersMod := users.NewModule(pool)
 	authMod := auth.NewModule(pool, cfg.Auth, usersMod)
-	catalogMod := catalog.NewModule(pool)
+	catalogMod := catalog.NewModule(pool, nil, cfg.S3.MaxImageBytes)
 	healthHandler := health.NewHandler(pool, cfg.Database.HealthTimeout, log)
 	router, err := httpserver.NewRouter(cfg, log, &integrationServer{
 		health:  healthHandler,

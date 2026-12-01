@@ -12,7 +12,9 @@ import (
 	"qalaim-backend/internal/modules/auth"
 	authhttp "qalaim-backend/internal/modules/auth/delivery/http"
 	"qalaim-backend/internal/modules/catalog"
+	"qalaim-backend/internal/modules/catalog/application/port"
 	cataloghttp "qalaim-backend/internal/modules/catalog/delivery/http"
+	catalogs3 "qalaim-backend/internal/modules/catalog/infrastructure/s3"
 	"qalaim-backend/internal/modules/users"
 	usershttp "qalaim-backend/internal/modules/users/delivery/http"
 	"qalaim-backend/internal/platform/database"
@@ -101,6 +103,10 @@ func (s *apiServer) DeleteCatalogItem(ctx context.Context, req generated.DeleteC
 	return s.catalog.DeleteCatalogItem(ctx, req)
 }
 
+func (s *apiServer) UploadCatalogImage(ctx context.Context, req generated.UploadCatalogImageRequestObject) (generated.UploadCatalogImageResponseObject, error) {
+	return s.catalog.UploadCatalogImage(ctx, req)
+}
+
 // RunAPI composes and runs the HTTP API server until a termination signal is received.
 func RunAPI(ctx context.Context) error {
 	cfg, err := config.Load(config.ModeAPI)
@@ -121,9 +127,22 @@ func RunAPI(ctx context.Context) error {
 	}
 	defer pool.Close()
 
+	var imageStorage port.ImageStorage
+	if cfg.S3.Enabled() {
+		s3Storage, err := catalogs3.NewImageStorage(sigCtx, cfg.S3)
+		if err != nil {
+			log.Error("failed to initialize s3 image storage", slog.String("error", err.Error()))
+			return err
+		}
+		if err := s3Storage.EnsureBucket(sigCtx); err != nil {
+			log.Warn("failed to ensure s3 bucket on startup", slog.String("bucket", cfg.S3.Bucket), slog.String("error", err.Error()))
+		}
+		imageStorage = s3Storage
+	}
+
 	usersMod := users.NewModule(pool)
 	authMod := auth.NewModule(pool, cfg.Auth, usersMod)
-	catalogMod := catalog.NewModule(pool)
+	catalogMod := catalog.NewModule(pool, imageStorage, cfg.S3.MaxImageBytes)
 	healthHandler := health.NewHandler(pool, cfg.Database.HealthTimeout, log)
 
 	composed := &apiServer{

@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"path"
@@ -50,6 +51,14 @@ type CatalogCategory struct {
 // CatalogCategoryListResponse defines model for CatalogCategoryListResponse.
 type CatalogCategoryListResponse struct {
 	Categories []CatalogCategory `json:"categories"`
+}
+
+// CatalogImageUploadResponse defines model for CatalogImageUploadResponse.
+type CatalogImageUploadResponse struct {
+	ContentType string `json:"content_type"`
+	Key         string `json:"key"`
+	Size        int64  `json:"size"`
+	Url         string `json:"url"`
 }
 
 // CatalogItem defines model for CatalogItem.
@@ -187,6 +196,11 @@ type Unauthorized = ProblemDetails
 // ValidationFailed RFC 9457 Problem Details error response.
 type ValidationFailed = ProblemDetails
 
+// UploadCatalogImageMultipartBody defines parameters for UploadCatalogImage.
+type UploadCatalogImageMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
 // ListCatalogItemsParams defines parameters for ListCatalogItems.
 type ListCatalogItemsParams struct {
 	// Q Search query matched against title, store, and notes
@@ -224,6 +238,9 @@ type CreateCatalogCategoryJSONRequestBody = CreateCatalogCategoryRequest
 
 // UpdateCatalogCategoryJSONRequestBody defines body for UpdateCatalogCategory for application/json ContentType.
 type UpdateCatalogCategoryJSONRequestBody = UpdateCatalogCategoryRequest
+
+// UploadCatalogImageMultipartRequestBody defines body for UploadCatalogImage for multipart/form-data ContentType.
+type UploadCatalogImageMultipartRequestBody UploadCatalogImageMultipartBody
 
 // CreateCatalogItemJSONRequestBody defines body for CreateCatalogItem for application/json ContentType.
 type CreateCatalogItemJSONRequestBody = CreateCatalogItemRequest
@@ -263,6 +280,9 @@ type ServerInterface interface {
 	// Update a catalog category
 	// (PATCH /api/v1/catalog/categories/{categoryId})
 	UpdateCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID)
+	// Upload a catalog item image to object storage
+	// (POST /api/v1/catalog/images)
+	UploadCatalogImage(w http.ResponseWriter, r *http.Request)
 	// List user catalog items with search, filtering, and pagination
 	// (GET /api/v1/catalog/items)
 	ListCatalogItems(w http.ResponseWriter, r *http.Request, params ListCatalogItemsParams)
@@ -350,6 +370,12 @@ func (_ Unimplemented) GetCatalogCategory(w http.ResponseWriter, r *http.Request
 // Update a catalog category
 // (PATCH /api/v1/catalog/categories/{categoryId})
 func (_ Unimplemented) UpdateCatalogCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Upload a catalog item image to object storage
+// (POST /api/v1/catalog/images)
+func (_ Unimplemented) UploadCatalogImage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -610,6 +636,26 @@ func (siw *ServerInterfaceWrapper) UpdateCatalogCategory(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCatalogCategory(w, r, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadCatalogImage operation middleware
+func (siw *ServerInterfaceWrapper) UploadCatalogImage(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadCatalogImage(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -995,6 +1041,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/catalog/categories/{categoryId}", wrapper.UpdateCatalogCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/catalog/images", wrapper.UploadCatalogImage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/catalog/items", wrapper.ListCatalogItems)
@@ -1478,6 +1527,67 @@ func (response UpdateCatalogCategory422ApplicationProblemPlusJSONResponse) Visit
 	return json.NewEncoder(w).Encode(response)
 }
 
+type UploadCatalogImageRequestObject struct {
+	Body *multipart.Reader
+}
+
+type UploadCatalogImageResponseObject interface {
+	VisitUploadCatalogImageResponse(w http.ResponseWriter) error
+}
+
+type UploadCatalogImage201JSONResponse CatalogImageUploadResponse
+
+func (response UploadCatalogImage201JSONResponse) VisitUploadCatalogImageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UploadCatalogImage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCatalogImage400ApplicationProblemPlusJSONResponse) VisitUploadCatalogImageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UploadCatalogImage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCatalogImage401ApplicationProblemPlusJSONResponse) VisitUploadCatalogImageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UploadCatalogImage422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCatalogImage422ApplicationProblemPlusJSONResponse) VisitUploadCatalogImageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UploadCatalogImage503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCatalogImage503ApplicationProblemPlusJSONResponse) VisitUploadCatalogImageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type ListCatalogItemsRequestObject struct {
 	Params ListCatalogItemsParams
 }
@@ -1841,6 +1951,9 @@ type StrictServerInterface interface {
 	// Update a catalog category
 	// (PATCH /api/v1/catalog/categories/{categoryId})
 	UpdateCatalogCategory(ctx context.Context, request UpdateCatalogCategoryRequestObject) (UpdateCatalogCategoryResponseObject, error)
+	// Upload a catalog item image to object storage
+	// (POST /api/v1/catalog/images)
+	UploadCatalogImage(ctx context.Context, request UploadCatalogImageRequestObject) (UploadCatalogImageResponseObject, error)
 	// List user catalog items with search, filtering, and pagination
 	// (GET /api/v1/catalog/items)
 	ListCatalogItems(ctx context.Context, request ListCatalogItemsRequestObject) (ListCatalogItemsResponseObject, error)
@@ -2191,6 +2304,37 @@ func (sh *strictHandler) UpdateCatalogCategory(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// UploadCatalogImage operation middleware
+func (sh *strictHandler) UploadCatalogImage(w http.ResponseWriter, r *http.Request) {
+	var request UploadCatalogImageRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UploadCatalogImage(ctx, request.(UploadCatalogImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadCatalogImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadCatalogImageResponseObject); ok {
+		if err := validResponse.VisitUploadCatalogImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListCatalogItems operation middleware
 func (sh *strictHandler) ListCatalogItems(w http.ResponseWriter, r *http.Request, params ListCatalogItemsParams) {
 	var request ListCatalogItemsRequestObject
@@ -2408,52 +2552,55 @@ func (sh *strictHandler) GetHealthReady(w http.ResponseWriter, r *http.Request) 
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file
