@@ -13,14 +13,17 @@ import (
 
 type Querier interface {
 	AddWishlistItem(ctx context.Context, arg AddWishlistItemParams) (WishlistItem, error)
+	CancelWishlistItemReservation(ctx context.Context, arg CancelWishlistItemReservationParams) (WishlistItem, error)
 	CreateWishlist(ctx context.Context, arg CreateWishlistParams) (Wishlist, error)
 	DeleteWishlist(ctx context.Context, arg DeleteWishlistParams) (int64, error)
 	DeleteWishlistItem(ctx context.Context, arg DeleteWishlistItemParams) (int64, error)
 	GetSharedWishlistByToken(ctx context.Context, shareToken pgtype.Text) (Wishlist, error)
+	GetSharedWishlistItemByID(ctx context.Context, arg GetSharedWishlistItemByIDParams) (WishlistItem, error)
 	GetWishlistByID(ctx context.Context, arg GetWishlistByIDParams) (Wishlist, error)
 	GetWishlistItemByID(ctx context.Context, arg GetWishlistItemByIDParams) (WishlistItem, error)
 	ListWishlistItems(ctx context.Context, wishlistID uuid.UUID) ([]WishlistItem, error)
 	ListWishlistsByUser(ctx context.Context, userID uuid.UUID) ([]ListWishlistsByUserRow, error)
+	ReserveWishlistItem(ctx context.Context, arg ReserveWishlistItemParams) (WishlistItem, error)
 	UpdateWishlist(ctx context.Context, arg UpdateWishlistParams) (Wishlist, error)
 	UpdateWishlistItem(ctx context.Context, arg UpdateWishlistItemParams) (WishlistItem, error)
 }

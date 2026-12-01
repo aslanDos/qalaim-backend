@@ -113,6 +113,12 @@ func (s *integrationServer) CreateWishlist(ctx context.Context, req generated.Cr
 func (s *integrationServer) GetSharedWishlist(ctx context.Context, req generated.GetSharedWishlistRequestObject) (generated.GetSharedWishlistResponseObject, error) {
 	return s.wishlists.GetSharedWishlist(ctx, req)
 }
+func (s *integrationServer) ReserveSharedWishlistItem(ctx context.Context, req generated.ReserveSharedWishlistItemRequestObject) (generated.ReserveSharedWishlistItemResponseObject, error) {
+	return s.wishlists.ReserveSharedWishlistItem(ctx, req)
+}
+func (s *integrationServer) CancelSharedWishlistItemReservation(ctx context.Context, req generated.CancelSharedWishlistItemReservationRequestObject) (generated.CancelSharedWishlistItemReservationResponseObject, error) {
+	return s.wishlists.CancelSharedWishlistItemReservation(ctx, req)
+}
 func (s *integrationServer) GetWishlist(ctx context.Context, req generated.GetWishlistRequestObject) (generated.GetWishlistResponseObject, error) {
 	return s.wishlists.GetWishlist(ctx, req)
 }
@@ -381,35 +387,31 @@ func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 	require.Len(t, listResp.Items, 1)
 	assert.Nil(t, listResp.Items[0].CategoryId)
 
-	// 11. Wishlists CRUD, item status transitions, and public read-only sharing.
-	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists", map[string]string{
-		"title":       "Birthday Gifts",
-		"description": "Ideas for December",
+	// 11. Wishlists CRUD, priority, summary, guest reservations, and surprise mode.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists", map[string]any{
+		"title":                    "Birthday Gifts",
+		"description":              "Ideas for December",
+		"hide_reserved_from_owner": true,
 	}, newLoginResp.AccessToken)
 	require.Equal(t, http.StatusCreated, rec.Code)
 	var wlResp generated.Wishlist
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &wlResp))
 	assert.Equal(t, "Birthday Gifts", wlResp.Title)
+	assert.True(t, wlResp.HideReservedFromOwner)
 	assert.False(t, wlResp.IsShared)
 
-	// Add Alice's catalog item to wishlist.
+	// Add Alice's catalog item to wishlist with high priority.
 	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists/"+wlResp.Id.String()+"/items", map[string]any{
 		"catalog_item_id": itemResp.Id.String(),
+		"priority":        "high",
 		"note":            "US 10",
 	}, newLoginResp.AccessToken)
 	require.Equal(t, http.StatusCreated, rec.Code)
 	var wlItemResp generated.WishlistItem
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &wlItemResp))
 	assert.Equal(t, generated.Wanted, wlItemResp.Status)
+	assert.Equal(t, generated.High, wlItemResp.Priority)
 	assert.Equal(t, "Pegasus 41", wlItemResp.Item.Title)
-
-	// Update wishlist item status to purchased.
-	rec = doJSON(t, router, http.MethodPatch, "/api/v1/wishlists/"+wlResp.Id.String()+"/items/"+wlItemResp.Id.String(), map[string]string{
-		"status": "purchased",
-	}, newLoginResp.AccessToken)
-	require.Equal(t, http.StatusOK, rec.Code)
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &wlItemResp))
-	assert.Equal(t, generated.Purchased, wlItemResp.Status)
 
 	// Enable share link -> public unauthenticated GET /api/v1/wishlists/shared/{token} succeeds.
 	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists/"+wlResp.Id.String()+"/share", nil, newLoginResp.AccessToken)
@@ -418,13 +420,62 @@ func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 	assert.True(t, wlResp.IsShared)
 	require.NotNil(t, wlResp.ShareToken)
 
+	// Guest reserves item without authentication -> 200 with reservation_token.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists/shared/"+*wlResp.ShareToken+"/items/"+wlItemResp.Id.String()+"/reserve", map[string]string{
+		"guest_name": "Bob",
+	}, "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	var reserveResp generated.ReserveWishlistItemResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &reserveResp))
+	assert.Equal(t, generated.Reserved, reserveResp.Item.Status)
+	assert.Equal(t, "Bob", reserveResp.Item.ReservedByName)
+	assert.NotEmpty(t, reserveResp.ReservationToken)
+
+	// Second guest trying to reserve the same item gets 409 Conflict.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists/shared/"+*wlResp.ShareToken+"/items/"+wlItemResp.Id.String()+"/reserve", map[string]string{
+		"guest_name": "Charlie",
+	}, "")
+	assert.Equal(t, http.StatusConflict, rec.Code)
+
+	// Guest view shows reserved status and summary.
 	rec = doJSON(t, router, http.MethodGet, "/api/v1/wishlists/shared/"+*wlResp.ShareToken, nil, "")
 	require.Equal(t, http.StatusOK, rec.Code)
 	var sharedResp generated.SharedWishlistResponse
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &sharedResp))
 	assert.Equal(t, "Birthday Gifts", sharedResp.Title)
+	assert.Equal(t, 1, sharedResp.Summary.ReservedCount)
+	require.Len(t, sharedResp.Summary.TotalsByCurrency, 1)
+	assert.Equal(t, "USD", sharedResp.Summary.TotalsByCurrency[0].Currency)
+	assert.Equal(t, int64(14000), sharedResp.Summary.TotalsByCurrency[0].ReservedMinor)
 	require.Len(t, sharedResp.Items, 1)
-	assert.Equal(t, generated.Purchased, sharedResp.Items[0].Status)
+	assert.Equal(t, generated.Reserved, sharedResp.Items[0].Status)
+
+	// Owner view respects surprise mode (hide_reserved_from_owner=true): masks reserved as wanted.
+	rec = doJSON(t, router, http.MethodGet, "/api/v1/wishlists/"+wlResp.Id.String()+"?sort=priority", nil, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusOK, rec.Code)
+	var ownerDetail generated.WishlistDetail
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &ownerDetail))
+	assert.Equal(t, 1, ownerDetail.Summary.WantedCount)
+	assert.Equal(t, 0, ownerDetail.Summary.ReservedCount)
+	require.Len(t, ownerDetail.Items, 1)
+	assert.Equal(t, generated.Wanted, ownerDetail.Items[0].Status)
+	assert.Empty(t, ownerDetail.Items[0].ReservedByName)
+
+	// Wrong reservation token returns 401; valid token cancels reservation -> 204.
+	cancelPath := "/api/v1/wishlists/shared/" + *wlResp.ShareToken + "/items/" + wlItemResp.Id.String() + "/reserve"
+	rec = doJSONWithHeaders(t, router, http.MethodDelete, cancelPath, nil, "", map[string]string{"X-Reservation-Token": "wrong-token"})
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+
+	rec = doJSONWithHeaders(t, router, http.MethodDelete, cancelPath, nil, "", map[string]string{"X-Reservation-Token": reserveResp.ReservationToken})
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+
+	// Owner updates wishlist item status to purchased.
+	rec = doJSON(t, router, http.MethodPatch, "/api/v1/wishlists/"+wlResp.Id.String()+"/items/"+wlItemResp.Id.String(), map[string]string{
+		"status": "purchased",
+	}, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &wlItemResp))
+	assert.Equal(t, generated.Purchased, wlItemResp.Status)
 
 	// Disable share link -> public link returns 404.
 	rec = doJSON(t, router, http.MethodDelete, "/api/v1/wishlists/"+wlResp.Id.String()+"/share", nil, newLoginResp.AccessToken)
@@ -434,7 +485,7 @@ func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
 
-func doJSON(t *testing.T, h http.Handler, method, path string, body any, bearer string) *httptest.ResponseRecorder {
+func doJSONWithHeaders(t *testing.T, h http.Handler, method, path string, body any, bearer string, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	var reader io.Reader
@@ -451,8 +502,16 @@ func doJSON(t *testing.T, h http.Handler, method, path string, body any, bearer 
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
+}
+
+func doJSON(t *testing.T, h http.Handler, method, path string, body any, bearer string) *httptest.ResponseRecorder {
+	t.Helper()
+	return doJSONWithHeaders(t, h, method, path, body, bearer, nil)
 }

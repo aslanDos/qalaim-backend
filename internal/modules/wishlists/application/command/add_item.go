@@ -18,6 +18,7 @@ type AddWishlistItemCommand struct {
 	UserID        uuid.UUID
 	CatalogItemID uuid.UUID
 	Status        *string
+	Priority      *string
 	Note          string
 }
 
@@ -54,7 +55,7 @@ func (h *AddWishlistItemHandler) Handle(ctx context.Context, cmd AddWishlistItem
 		return application.WishlistItemDetail{}, err
 	}
 
-	entry, err := entity.NewWishlistItem(cmd.WishlistID, cmd.CatalogItemID, cmd.Status, cmd.Note, h.now())
+	entry, err := entity.NewWishlistItem(cmd.WishlistID, cmd.CatalogItemID, cmd.Status, cmd.Priority, cmd.Note, h.now())
 	if err != nil {
 		return application.WishlistItemDetail{}, err
 	}

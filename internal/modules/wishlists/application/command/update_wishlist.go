@@ -12,10 +12,11 @@ import (
 
 // UpdateWishlistCommand contains inputs for updating a wishlist.
 type UpdateWishlistCommand struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	Title       *string
-	Description *string
+	ID                    uuid.UUID
+	UserID                uuid.UUID
+	Title                 *string
+	Description           *string
+	HideReservedFromOwner *bool
 }
 
 // UpdateWishlistHandler handles partial updates to user-owned wishlists.
@@ -39,7 +40,7 @@ func (h *UpdateWishlistHandler) Handle(ctx context.Context, cmd UpdateWishlistCo
 		return entity.Wishlist{}, err
 	}
 
-	if err := wishlist.Update(cmd.Title, cmd.Description, h.now()); err != nil {
+	if err := wishlist.Update(cmd.Title, cmd.Description, cmd.HideReservedFromOwner, h.now()); err != nil {
 		return entity.Wishlist{}, err
 	}
 

@@ -126,6 +126,14 @@ func (s *apiServer) GetSharedWishlist(ctx context.Context, req generated.GetShar
 	return s.wishlists.GetSharedWishlist(ctx, req)
 }
 
+func (s *apiServer) ReserveSharedWishlistItem(ctx context.Context, req generated.ReserveSharedWishlistItemRequestObject) (generated.ReserveSharedWishlistItemResponseObject, error) {
+	return s.wishlists.ReserveSharedWishlistItem(ctx, req)
+}
+
+func (s *apiServer) CancelSharedWishlistItemReservation(ctx context.Context, req generated.CancelSharedWishlistItemReservationRequestObject) (generated.CancelSharedWishlistItemReservationResponseObject, error) {
+	return s.wishlists.CancelSharedWishlistItemReservation(ctx, req)
+}
+
 func (s *apiServer) GetWishlist(ctx context.Context, req generated.GetWishlistRequestObject) (generated.GetWishlistResponseObject, error) {
 	return s.wishlists.GetWishlist(ctx, req)
 }

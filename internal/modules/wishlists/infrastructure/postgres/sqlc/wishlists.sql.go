@@ -14,19 +14,25 @@ import (
 )
 
 const addWishlistItem = `-- name: AddWishlistItem :one
-INSERT INTO wishlist_items (id, wishlist_id, catalog_item_id, status, note, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, wishlist_id, catalog_item_id, status, note, created_at, updated_at
+INSERT INTO wishlist_items (
+    id, wishlist_id, catalog_item_id, status, priority, note, reserved_by_name, reservation_token_hash, reserved_at, created_at, updated_at
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, wishlist_id, catalog_item_id, status, note, created_at, updated_at, priority, reserved_by_name, reservation_token_hash, reserved_at
 `
 
 type AddWishlistItemParams struct {
-	ID            uuid.UUID
-	WishlistID    uuid.UUID
-	CatalogItemID uuid.UUID
-	Status        string
-	Note          string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                   uuid.UUID
+	WishlistID           uuid.UUID
+	CatalogItemID        uuid.UUID
+	Status               string
+	Priority             string
+	Note                 string
+	ReservedByName       string
+	ReservationTokenHash pgtype.Text
+	ReservedAt           pgtype.Timestamptz
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }
 
 func (q *Queries) AddWishlistItem(ctx context.Context, arg AddWishlistItemParams) (WishlistItem, error) {
@@ -35,7 +41,11 @@ func (q *Queries) AddWishlistItem(ctx context.Context, arg AddWishlistItemParams
 		arg.WishlistID,
 		arg.CatalogItemID,
 		arg.Status,
+		arg.Priority,
 		arg.Note,
+		arg.ReservedByName,
+		arg.ReservationTokenHash,
+		arg.ReservedAt,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -48,25 +58,72 @@ func (q *Queries) AddWishlistItem(ctx context.Context, arg AddWishlistItemParams
 		&i.Note,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Priority,
+		&i.ReservedByName,
+		&i.ReservationTokenHash,
+		&i.ReservedAt,
+	)
+	return i, err
+}
+
+const cancelWishlistItemReservation = `-- name: CancelWishlistItemReservation :one
+UPDATE wishlist_items
+SET status = 'wanted',
+    reserved_by_name = '',
+    reservation_token_hash = NULL,
+    reserved_at = NULL,
+    updated_at = $4
+WHERE id = $1 AND wishlist_id = $2 AND status = 'reserved' AND reservation_token_hash = $3
+RETURNING id, wishlist_id, catalog_item_id, status, note, created_at, updated_at, priority, reserved_by_name, reservation_token_hash, reserved_at
+`
+
+type CancelWishlistItemReservationParams struct {
+	ID                   uuid.UUID
+	WishlistID           uuid.UUID
+	ReservationTokenHash pgtype.Text
+	UpdatedAt            time.Time
+}
+
+func (q *Queries) CancelWishlistItemReservation(ctx context.Context, arg CancelWishlistItemReservationParams) (WishlistItem, error) {
+	row := q.db.QueryRow(ctx, cancelWishlistItemReservation,
+		arg.ID,
+		arg.WishlistID,
+		arg.ReservationTokenHash,
+		arg.UpdatedAt,
+	)
+	var i WishlistItem
+	err := row.Scan(
+		&i.ID,
+		&i.WishlistID,
+		&i.CatalogItemID,
+		&i.Status,
+		&i.Note,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Priority,
+		&i.ReservedByName,
+		&i.ReservationTokenHash,
+		&i.ReservedAt,
 	)
 	return i, err
 }
 
 const createWishlist = `-- name: CreateWishlist :one
-INSERT INTO wishlists (id, user_id, title, description, is_shared, share_token, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, user_id, title, description, is_shared, share_token, created_at, updated_at
+INSERT INTO wishlists (id, user_id, title, description, is_shared, share_token, hide_reserved_from_owner, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, user_id, title, description, is_shared, share_token, created_at, updated_at, hide_reserved_from_owner
 `
 
 type CreateWishlistParams struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	Title       string
-	Description string
-	IsShared    bool
-	ShareToken  pgtype.Text
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID                    uuid.UUID
+	UserID                uuid.UUID
+	Title                 string
+	Description           string
+	IsShared              bool
+	ShareToken            pgtype.Text
+	HideReservedFromOwner bool
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
 }
 
 func (q *Queries) CreateWishlist(ctx context.Context, arg CreateWishlistParams) (Wishlist, error) {
@@ -77,6 +134,7 @@ func (q *Queries) CreateWishlist(ctx context.Context, arg CreateWishlistParams) 
 		arg.Description,
 		arg.IsShared,
 		arg.ShareToken,
+		arg.HideReservedFromOwner,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -90,6 +148,7 @@ func (q *Queries) CreateWishlist(ctx context.Context, arg CreateWishlistParams) 
 		&i.ShareToken,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.HideReservedFromOwner,
 	)
 	return i, err
 }
@@ -133,7 +192,7 @@ func (q *Queries) DeleteWishlistItem(ctx context.Context, arg DeleteWishlistItem
 }
 
 const getSharedWishlistByToken = `-- name: GetSharedWishlistByToken :one
-SELECT id, user_id, title, description, is_shared, share_token, created_at, updated_at
+SELECT id, user_id, title, description, is_shared, share_token, created_at, updated_at, hide_reserved_from_owner
 FROM wishlists
 WHERE share_token = $1 AND is_shared = TRUE
 `
@@ -150,12 +209,44 @@ func (q *Queries) GetSharedWishlistByToken(ctx context.Context, shareToken pgtyp
 		&i.ShareToken,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.HideReservedFromOwner,
+	)
+	return i, err
+}
+
+const getSharedWishlistItemByID = `-- name: GetSharedWishlistItemByID :one
+SELECT wi.id, wi.wishlist_id, wi.catalog_item_id, wi.status, wi.note, wi.created_at, wi.updated_at, wi.priority, wi.reserved_by_name, wi.reservation_token_hash, wi.reserved_at
+FROM wishlist_items wi
+JOIN wishlists w ON w.id = wi.wishlist_id
+WHERE wi.id = $1 AND wi.wishlist_id = $2 AND w.is_shared = TRUE
+`
+
+type GetSharedWishlistItemByIDParams struct {
+	ID         uuid.UUID
+	WishlistID uuid.UUID
+}
+
+func (q *Queries) GetSharedWishlistItemByID(ctx context.Context, arg GetSharedWishlistItemByIDParams) (WishlistItem, error) {
+	row := q.db.QueryRow(ctx, getSharedWishlistItemByID, arg.ID, arg.WishlistID)
+	var i WishlistItem
+	err := row.Scan(
+		&i.ID,
+		&i.WishlistID,
+		&i.CatalogItemID,
+		&i.Status,
+		&i.Note,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Priority,
+		&i.ReservedByName,
+		&i.ReservationTokenHash,
+		&i.ReservedAt,
 	)
 	return i, err
 }
 
 const getWishlistByID = `-- name: GetWishlistByID :one
-SELECT id, user_id, title, description, is_shared, share_token, created_at, updated_at
+SELECT id, user_id, title, description, is_shared, share_token, created_at, updated_at, hide_reserved_from_owner
 FROM wishlists
 WHERE id = $1 AND user_id = $2
 `
@@ -177,12 +268,13 @@ func (q *Queries) GetWishlistByID(ctx context.Context, arg GetWishlistByIDParams
 		&i.ShareToken,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.HideReservedFromOwner,
 	)
 	return i, err
 }
 
 const getWishlistItemByID = `-- name: GetWishlistItemByID :one
-SELECT wi.id, wi.wishlist_id, wi.catalog_item_id, wi.status, wi.note, wi.created_at, wi.updated_at
+SELECT wi.id, wi.wishlist_id, wi.catalog_item_id, wi.status, wi.note, wi.created_at, wi.updated_at, wi.priority, wi.reserved_by_name, wi.reservation_token_hash, wi.reserved_at
 FROM wishlist_items wi
 JOIN wishlists w ON w.id = wi.wishlist_id
 WHERE wi.id = $1 AND wi.wishlist_id = $2 AND w.user_id = $3
@@ -205,12 +297,16 @@ func (q *Queries) GetWishlistItemByID(ctx context.Context, arg GetWishlistItemBy
 		&i.Note,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Priority,
+		&i.ReservedByName,
+		&i.ReservationTokenHash,
+		&i.ReservedAt,
 	)
 	return i, err
 }
 
 const listWishlistItems = `-- name: ListWishlistItems :many
-SELECT id, wishlist_id, catalog_item_id, status, note, created_at, updated_at
+SELECT id, wishlist_id, catalog_item_id, status, note, created_at, updated_at, priority, reserved_by_name, reservation_token_hash, reserved_at
 FROM wishlist_items
 WHERE wishlist_id = $1
 ORDER BY created_at DESC, id DESC
@@ -233,6 +329,10 @@ func (q *Queries) ListWishlistItems(ctx context.Context, wishlistID uuid.UUID) (
 			&i.Note,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Priority,
+			&i.ReservedByName,
+			&i.ReservationTokenHash,
+			&i.ReservedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -252,6 +352,7 @@ SELECT
     w.description,
     w.is_shared,
     w.share_token,
+    w.hide_reserved_from_owner,
     w.created_at,
     w.updated_at,
     COUNT(wi.id)::BIGINT AS item_count
@@ -263,15 +364,16 @@ ORDER BY w.created_at DESC, w.id DESC
 `
 
 type ListWishlistsByUserRow struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	Title       string
-	Description string
-	IsShared    bool
-	ShareToken  pgtype.Text
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	ItemCount   int64
+	ID                    uuid.UUID
+	UserID                uuid.UUID
+	Title                 string
+	Description           string
+	IsShared              bool
+	ShareToken            pgtype.Text
+	HideReservedFromOwner bool
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	ItemCount             int64
 }
 
 func (q *Queries) ListWishlistsByUser(ctx context.Context, userID uuid.UUID) ([]ListWishlistsByUserRow, error) {
@@ -290,6 +392,7 @@ func (q *Queries) ListWishlistsByUser(ctx context.Context, userID uuid.UUID) ([]
 			&i.Description,
 			&i.IsShared,
 			&i.ShareToken,
+			&i.HideReservedFromOwner,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ItemCount,
@@ -304,25 +407,71 @@ func (q *Queries) ListWishlistsByUser(ctx context.Context, userID uuid.UUID) ([]
 	return items, nil
 }
 
+const reserveWishlistItem = `-- name: ReserveWishlistItem :one
+UPDATE wishlist_items
+SET status = 'reserved',
+    reserved_by_name = $3,
+    reservation_token_hash = $4,
+    reserved_at = $5,
+    updated_at = $5
+WHERE id = $1 AND wishlist_id = $2 AND status = 'wanted'
+RETURNING id, wishlist_id, catalog_item_id, status, note, created_at, updated_at, priority, reserved_by_name, reservation_token_hash, reserved_at
+`
+
+type ReserveWishlistItemParams struct {
+	ID                   uuid.UUID
+	WishlistID           uuid.UUID
+	ReservedByName       string
+	ReservationTokenHash pgtype.Text
+	ReservedAt           pgtype.Timestamptz
+}
+
+func (q *Queries) ReserveWishlistItem(ctx context.Context, arg ReserveWishlistItemParams) (WishlistItem, error) {
+	row := q.db.QueryRow(ctx, reserveWishlistItem,
+		arg.ID,
+		arg.WishlistID,
+		arg.ReservedByName,
+		arg.ReservationTokenHash,
+		arg.ReservedAt,
+	)
+	var i WishlistItem
+	err := row.Scan(
+		&i.ID,
+		&i.WishlistID,
+		&i.CatalogItemID,
+		&i.Status,
+		&i.Note,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Priority,
+		&i.ReservedByName,
+		&i.ReservationTokenHash,
+		&i.ReservedAt,
+	)
+	return i, err
+}
+
 const updateWishlist = `-- name: UpdateWishlist :one
 UPDATE wishlists
 SET title = $3,
     description = $4,
     is_shared = $5,
     share_token = $6,
-    updated_at = $7
+    hide_reserved_from_owner = $7,
+    updated_at = $8
 WHERE id = $1 AND user_id = $2
-RETURNING id, user_id, title, description, is_shared, share_token, created_at, updated_at
+RETURNING id, user_id, title, description, is_shared, share_token, created_at, updated_at, hide_reserved_from_owner
 `
 
 type UpdateWishlistParams struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	Title       string
-	Description string
-	IsShared    bool
-	ShareToken  pgtype.Text
-	UpdatedAt   time.Time
+	ID                    uuid.UUID
+	UserID                uuid.UUID
+	Title                 string
+	Description           string
+	IsShared              bool
+	ShareToken            pgtype.Text
+	HideReservedFromOwner bool
+	UpdatedAt             time.Time
 }
 
 func (q *Queries) UpdateWishlist(ctx context.Context, arg UpdateWishlistParams) (Wishlist, error) {
@@ -333,6 +482,7 @@ func (q *Queries) UpdateWishlist(ctx context.Context, arg UpdateWishlistParams) 
 		arg.Description,
 		arg.IsShared,
 		arg.ShareToken,
+		arg.HideReservedFromOwner,
 		arg.UpdatedAt,
 	)
 	var i Wishlist
@@ -345,6 +495,7 @@ func (q *Queries) UpdateWishlist(ctx context.Context, arg UpdateWishlistParams) 
 		&i.ShareToken,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.HideReservedFromOwner,
 	)
 	return i, err
 }
@@ -352,18 +503,26 @@ func (q *Queries) UpdateWishlist(ctx context.Context, arg UpdateWishlistParams) 
 const updateWishlistItem = `-- name: UpdateWishlistItem :one
 UPDATE wishlist_items
 SET status = $3,
-    note = $4,
-    updated_at = $5
+    priority = $4,
+    note = $5,
+    reserved_by_name = $6,
+    reservation_token_hash = $7,
+    reserved_at = $8,
+    updated_at = $9
 WHERE id = $1 AND wishlist_id = $2
-RETURNING id, wishlist_id, catalog_item_id, status, note, created_at, updated_at
+RETURNING id, wishlist_id, catalog_item_id, status, note, created_at, updated_at, priority, reserved_by_name, reservation_token_hash, reserved_at
 `
 
 type UpdateWishlistItemParams struct {
-	ID         uuid.UUID
-	WishlistID uuid.UUID
-	Status     string
-	Note       string
-	UpdatedAt  time.Time
+	ID                   uuid.UUID
+	WishlistID           uuid.UUID
+	Status               string
+	Priority             string
+	Note                 string
+	ReservedByName       string
+	ReservationTokenHash pgtype.Text
+	ReservedAt           pgtype.Timestamptz
+	UpdatedAt            time.Time
 }
 
 func (q *Queries) UpdateWishlistItem(ctx context.Context, arg UpdateWishlistItemParams) (WishlistItem, error) {
@@ -371,7 +530,11 @@ func (q *Queries) UpdateWishlistItem(ctx context.Context, arg UpdateWishlistItem
 		arg.ID,
 		arg.WishlistID,
 		arg.Status,
+		arg.Priority,
 		arg.Note,
+		arg.ReservedByName,
+		arg.ReservationTokenHash,
+		arg.ReservedAt,
 		arg.UpdatedAt,
 	)
 	var i WishlistItem
@@ -383,6 +546,10 @@ func (q *Queries) UpdateWishlistItem(ctx context.Context, arg UpdateWishlistItem
 		&i.Note,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Priority,
+		&i.ReservedByName,
+		&i.ReservationTokenHash,
+		&i.ReservedAt,
 	)
 	return i, err
 }

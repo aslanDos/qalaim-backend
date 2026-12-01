@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -30,14 +31,15 @@ func NewWishlistRepository(pool *pgxpool.Pool) *WishlistRepository {
 
 func (r *WishlistRepository) Create(ctx context.Context, wishlist entity.Wishlist) (entity.Wishlist, error) {
 	row, err := r.queries.CreateWishlist(ctx, sqlc.CreateWishlistParams{
-		ID:          wishlist.ID,
-		UserID:      wishlist.UserID,
-		Title:       wishlist.Title,
-		Description: wishlist.Description,
-		IsShared:    wishlist.IsShared,
-		ShareToken:  stringPtrToPG(wishlist.ShareToken),
-		CreatedAt:   wishlist.CreatedAt,
-		UpdatedAt:   wishlist.UpdatedAt,
+		ID:                    wishlist.ID,
+		UserID:                wishlist.UserID,
+		Title:                 wishlist.Title,
+		Description:           wishlist.Description,
+		IsShared:              wishlist.IsShared,
+		ShareToken:            stringPtrToPG(wishlist.ShareToken),
+		HideReservedFromOwner: wishlist.HideReservedFromOwner,
+		CreatedAt:             wishlist.CreatedAt,
+		UpdatedAt:             wishlist.UpdatedAt,
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -82,15 +84,16 @@ func (r *WishlistRepository) ListByUser(ctx context.Context, userID uuid.UUID) (
 	out := make([]entity.Wishlist, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, entity.Wishlist{
-			ID:          row.ID,
-			UserID:      row.UserID,
-			Title:       row.Title,
-			Description: row.Description,
-			IsShared:    row.IsShared,
-			ShareToken:  pgToStringPtr(row.ShareToken),
-			ItemCount:   row.ItemCount,
-			CreatedAt:   row.CreatedAt,
-			UpdatedAt:   row.UpdatedAt,
+			ID:                    row.ID,
+			UserID:                row.UserID,
+			Title:                 row.Title,
+			Description:           row.Description,
+			IsShared:              row.IsShared,
+			ShareToken:            pgToStringPtr(row.ShareToken),
+			HideReservedFromOwner: row.HideReservedFromOwner,
+			ItemCount:             row.ItemCount,
+			CreatedAt:             row.CreatedAt,
+			UpdatedAt:             row.UpdatedAt,
 		})
 	}
 	return out, nil
@@ -98,13 +101,14 @@ func (r *WishlistRepository) ListByUser(ctx context.Context, userID uuid.UUID) (
 
 func (r *WishlistRepository) Update(ctx context.Context, wishlist entity.Wishlist) (entity.Wishlist, error) {
 	row, err := r.queries.UpdateWishlist(ctx, sqlc.UpdateWishlistParams{
-		ID:          wishlist.ID,
-		UserID:      wishlist.UserID,
-		Title:       wishlist.Title,
-		Description: wishlist.Description,
-		IsShared:    wishlist.IsShared,
-		ShareToken:  stringPtrToPG(wishlist.ShareToken),
-		UpdatedAt:   wishlist.UpdatedAt,
+		ID:                    wishlist.ID,
+		UserID:                wishlist.UserID,
+		Title:                 wishlist.Title,
+		Description:           wishlist.Description,
+		IsShared:              wishlist.IsShared,
+		ShareToken:            stringPtrToPG(wishlist.ShareToken),
+		HideReservedFromOwner: wishlist.HideReservedFromOwner,
+		UpdatedAt:             wishlist.UpdatedAt,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -145,13 +149,17 @@ func NewWishlistItemRepository(pool *pgxpool.Pool) *WishlistItemRepository {
 
 func (r *WishlistItemRepository) Add(ctx context.Context, item entity.WishlistItem) (entity.WishlistItem, error) {
 	row, err := r.queries.AddWishlistItem(ctx, sqlc.AddWishlistItemParams{
-		ID:            item.ID,
-		WishlistID:    item.WishlistID,
-		CatalogItemID: item.CatalogItemID,
-		Status:        string(item.Status),
-		Note:          item.Note,
-		CreatedAt:     item.CreatedAt,
-		UpdatedAt:     item.UpdatedAt,
+		ID:                   item.ID,
+		WishlistID:           item.WishlistID,
+		CatalogItemID:        item.CatalogItemID,
+		Status:               string(item.Status),
+		Priority:             string(item.Priority),
+		Note:                 item.Note,
+		ReservedByName:       item.ReservedByName,
+		ReservationTokenHash: stringPtrToPG(item.ReservationTokenHash),
+		ReservedAt:           timePtrToPG(item.ReservedAt),
+		CreatedAt:            item.CreatedAt,
+		UpdatedAt:            item.UpdatedAt,
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -178,6 +186,20 @@ func (r *WishlistItemRepository) GetByID(ctx context.Context, id, wishlistID, us
 	return wishlistItemToDomain(row), nil
 }
 
+func (r *WishlistItemRepository) GetSharedByID(ctx context.Context, id, wishlistID uuid.UUID) (entity.WishlistItem, error) {
+	row, err := r.queries.GetSharedWishlistItemByID(ctx, sqlc.GetSharedWishlistItemByIDParams{
+		ID:         id,
+		WishlistID: wishlistID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return entity.WishlistItem{}, domain.ErrWishlistItemNotFound
+		}
+		return entity.WishlistItem{}, fmt.Errorf("get shared wishlist item by id: %w", err)
+	}
+	return wishlistItemToDomain(row), nil
+}
+
 func (r *WishlistItemRepository) ListByWishlist(ctx context.Context, wishlistID uuid.UUID) ([]entity.WishlistItem, error) {
 	rows, err := r.queries.ListWishlistItems(ctx, wishlistID)
 	if err != nil {
@@ -192,17 +214,54 @@ func (r *WishlistItemRepository) ListByWishlist(ctx context.Context, wishlistID 
 
 func (r *WishlistItemRepository) Update(ctx context.Context, item entity.WishlistItem) (entity.WishlistItem, error) {
 	row, err := r.queries.UpdateWishlistItem(ctx, sqlc.UpdateWishlistItemParams{
-		ID:         item.ID,
-		WishlistID: item.WishlistID,
-		Status:     string(item.Status),
-		Note:       item.Note,
-		UpdatedAt:  item.UpdatedAt,
+		ID:                   item.ID,
+		WishlistID:           item.WishlistID,
+		Status:               string(item.Status),
+		Priority:             string(item.Priority),
+		Note:                 item.Note,
+		ReservedByName:       item.ReservedByName,
+		ReservationTokenHash: stringPtrToPG(item.ReservationTokenHash),
+		ReservedAt:           timePtrToPG(item.ReservedAt),
+		UpdatedAt:            item.UpdatedAt,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return entity.WishlistItem{}, domain.ErrWishlistItemNotFound
 		}
 		return entity.WishlistItem{}, fmt.Errorf("update wishlist item: %w", err)
+	}
+	return wishlistItemToDomain(row), nil
+}
+
+func (r *WishlistItemRepository) Reserve(ctx context.Context, id, wishlistID uuid.UUID, guestName, tokenHash string, now time.Time) (entity.WishlistItem, error) {
+	row, err := r.queries.ReserveWishlistItem(ctx, sqlc.ReserveWishlistItemParams{
+		ID:                   id,
+		WishlistID:           wishlistID,
+		ReservedByName:       guestName,
+		ReservationTokenHash: pgtype.Text{String: tokenHash, Valid: true},
+		ReservedAt:           pgtype.Timestamptz{Time: now.UTC(), Valid: true},
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return entity.WishlistItem{}, domain.ErrWishlistItemNotFound
+		}
+		return entity.WishlistItem{}, fmt.Errorf("reserve wishlist item: %w", err)
+	}
+	return wishlistItemToDomain(row), nil
+}
+
+func (r *WishlistItemRepository) CancelReservation(ctx context.Context, id, wishlistID uuid.UUID, tokenHash string, now time.Time) (entity.WishlistItem, error) {
+	row, err := r.queries.CancelWishlistItemReservation(ctx, sqlc.CancelWishlistItemReservationParams{
+		ID:                   id,
+		WishlistID:           wishlistID,
+		ReservationTokenHash: pgtype.Text{String: tokenHash, Valid: true},
+		UpdatedAt:            now.UTC(),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return entity.WishlistItem{}, domain.ErrWishlistItemNotFound
+		}
+		return entity.WishlistItem{}, fmt.Errorf("cancel wishlist item reservation: %w", err)
 	}
 	return wishlistItemToDomain(row), nil
 }
@@ -224,26 +283,31 @@ func (r *WishlistItemRepository) Delete(ctx context.Context, id, wishlistID, use
 
 func wishlistToDomain(row sqlc.Wishlist) entity.Wishlist {
 	return entity.Wishlist{
-		ID:          row.ID,
-		UserID:      row.UserID,
-		Title:       row.Title,
-		Description: row.Description,
-		IsShared:    row.IsShared,
-		ShareToken:  pgToStringPtr(row.ShareToken),
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
+		ID:                    row.ID,
+		UserID:                row.UserID,
+		Title:                 row.Title,
+		Description:           row.Description,
+		IsShared:              row.IsShared,
+		ShareToken:            pgToStringPtr(row.ShareToken),
+		HideReservedFromOwner: row.HideReservedFromOwner,
+		CreatedAt:             row.CreatedAt,
+		UpdatedAt:             row.UpdatedAt,
 	}
 }
 
 func wishlistItemToDomain(row sqlc.WishlistItem) entity.WishlistItem {
 	return entity.WishlistItem{
-		ID:            row.ID,
-		WishlistID:    row.WishlistID,
-		CatalogItemID: row.CatalogItemID,
-		Status:        entity.ItemStatus(row.Status),
-		Note:          row.Note,
-		CreatedAt:     row.CreatedAt,
-		UpdatedAt:     row.UpdatedAt,
+		ID:                   row.ID,
+		WishlistID:           row.WishlistID,
+		CatalogItemID:        row.CatalogItemID,
+		Status:               entity.ItemStatus(row.Status),
+		Priority:             entity.ItemPriority(row.Priority),
+		Note:                 row.Note,
+		ReservedByName:       row.ReservedByName,
+		ReservationTokenHash: pgToStringPtr(row.ReservationTokenHash),
+		ReservedAt:           pgToTimePtr(row.ReservedAt),
+		CreatedAt:            row.CreatedAt,
+		UpdatedAt:            row.UpdatedAt,
 	}
 }
 
@@ -260,4 +324,19 @@ func pgToStringPtr(v pgtype.Text) *string {
 	}
 	val := v.String
 	return &val
+}
+
+func timePtrToPG(v *time.Time) pgtype.Timestamptz {
+	if v == nil {
+		return pgtype.Timestamptz{Valid: false}
+	}
+	return pgtype.Timestamptz{Time: v.UTC(), Valid: true}
+}
+
+func pgToTimePtr(v pgtype.Timestamptz) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	t := v.Time
+	return &t
 }

@@ -17,33 +17,45 @@ type UpdateWishlistItemCommand struct {
 	WishlistID uuid.UUID
 	UserID     uuid.UUID
 	Status     *string
+	Priority   *string
 	Note       *string
 }
 
-// UpdateWishlistItemHandler handles updating status or note on a wishlist item.
+// UpdateWishlistItemHandler handles updating status, priority, or note on a wishlist item.
 type UpdateWishlistItemHandler struct {
-	items   repository.WishlistItemRepository
-	catalog port.CatalogReader
-	now     func() time.Time
+	wishlists repository.WishlistRepository
+	items     repository.WishlistItemRepository
+	catalog   port.CatalogReader
+	now       func() time.Time
 }
 
 // NewUpdateWishlistItemHandler constructs an UpdateWishlistItemHandler.
-func NewUpdateWishlistItemHandler(items repository.WishlistItemRepository, catalog port.CatalogReader) *UpdateWishlistItemHandler {
+func NewUpdateWishlistItemHandler(
+	wishlists repository.WishlistRepository,
+	items repository.WishlistItemRepository,
+	catalog port.CatalogReader,
+) *UpdateWishlistItemHandler {
 	return &UpdateWishlistItemHandler{
-		items:   items,
-		catalog: catalog,
-		now:     time.Now,
+		wishlists: wishlists,
+		items:     items,
+		catalog:   catalog,
+		now:       time.Now,
 	}
 }
 
 // Handle updates a wishlist item owned by the user and returns the resolved detail.
 func (h *UpdateWishlistItemHandler) Handle(ctx context.Context, cmd UpdateWishlistItemCommand) (application.WishlistItemDetail, error) {
+	wishlist, err := h.wishlists.GetByID(ctx, cmd.WishlistID, cmd.UserID)
+	if err != nil {
+		return application.WishlistItemDetail{}, err
+	}
+
 	entry, err := h.items.GetByID(ctx, cmd.ID, cmd.WishlistID, cmd.UserID)
 	if err != nil {
 		return application.WishlistItemDetail{}, err
 	}
 
-	if err := entry.Update(cmd.Status, cmd.Note, h.now()); err != nil {
+	if err := entry.Update(cmd.Status, cmd.Priority, cmd.Note, h.now()); err != nil {
 		return application.WishlistItemDetail{}, err
 	}
 
@@ -55,6 +67,10 @@ func (h *UpdateWishlistItemHandler) Handle(ctx context.Context, cmd UpdateWishli
 	catalogItem, err := h.catalog.GetItemByID(ctx, updated.CatalogItemID, cmd.UserID)
 	if err != nil {
 		return application.WishlistItemDetail{}, err
+	}
+
+	if wishlist.HideReservedFromOwner {
+		updated = updated.MaskReservedForOwner()
 	}
 
 	return application.WishlistItemDetail{

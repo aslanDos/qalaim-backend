@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -22,7 +23,10 @@ type WishlistRepository interface {
 type WishlistItemRepository interface {
 	Add(ctx context.Context, item entity.WishlistItem) (entity.WishlistItem, error)
 	GetByID(ctx context.Context, id, wishlistID, userID uuid.UUID) (entity.WishlistItem, error)
+	GetSharedByID(ctx context.Context, id, wishlistID uuid.UUID) (entity.WishlistItem, error)
 	ListByWishlist(ctx context.Context, wishlistID uuid.UUID) ([]entity.WishlistItem, error)
 	Update(ctx context.Context, item entity.WishlistItem) (entity.WishlistItem, error)
+	Reserve(ctx context.Context, id, wishlistID uuid.UUID, guestName, tokenHash string, now time.Time) (entity.WishlistItem, error)
+	CancelReservation(ctx context.Context, id, wishlistID uuid.UUID, tokenHash string, now time.Time) (entity.WishlistItem, error)
 	Delete(ctx context.Context, id, wishlistID, userID uuid.UUID) error
 }

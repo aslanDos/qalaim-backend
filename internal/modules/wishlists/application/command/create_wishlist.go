@@ -12,9 +12,10 @@ import (
 
 // CreateWishlistCommand contains inputs for creating a wishlist.
 type CreateWishlistCommand struct {
-	UserID      uuid.UUID
-	Title       string
-	Description string
+	UserID                uuid.UUID
+	Title                 string
+	Description           string
+	HideReservedFromOwner bool
 }
 
 // CreateWishlistHandler handles creation of user-owned wishlists.
@@ -33,7 +34,7 @@ func NewCreateWishlistHandler(repo repository.WishlistRepository) *CreateWishlis
 
 // Handle creates a new wishlist for the user.
 func (h *CreateWishlistHandler) Handle(ctx context.Context, cmd CreateWishlistCommand) (entity.Wishlist, error) {
-	wishlist, err := entity.NewWishlist(cmd.UserID, cmd.Title, cmd.Description, h.now())
+	wishlist, err := entity.NewWishlist(cmd.UserID, cmd.Title, cmd.Description, cmd.HideReservedFromOwner, h.now())
 	if err != nil {
 		return entity.Wishlist{}, err
 	}

@@ -28,17 +28,32 @@ const (
 	BearerAuthScopes = "bearerAuth.Scopes"
 )
 
+// Defines values for WishlistItemPriority.
+const (
+	High   WishlistItemPriority = "high"
+	Low    WishlistItemPriority = "low"
+	Normal WishlistItemPriority = "normal"
+)
+
 // Defines values for WishlistItemStatus.
 const (
 	Purchased WishlistItemStatus = "purchased"
+	Reserved  WishlistItemStatus = "reserved"
 	Wanted    WishlistItemStatus = "wanted"
+)
+
+// Defines values for GetWishlistParamsSort.
+const (
+	Newest   GetWishlistParamsSort = "newest"
+	Priority GetWishlistParamsSort = "priority"
 )
 
 // AddWishlistItemRequest defines model for AddWishlistItemRequest.
 type AddWishlistItemRequest struct {
-	CatalogItemId openapi_types.UUID  `json:"catalog_item_id"`
-	Note          *string             `json:"note,omitempty"`
-	Status        *WishlistItemStatus `json:"status,omitempty"`
+	CatalogItemId openapi_types.UUID    `json:"catalog_item_id"`
+	Note          *string               `json:"note,omitempty"`
+	Priority      *WishlistItemPriority `json:"priority,omitempty"`
+	Status        *WishlistItemStatus   `json:"status,omitempty"`
 }
 
 // AuthResponse defines model for AuthResponse.
@@ -133,8 +148,9 @@ type CreateCatalogItemRequest struct {
 
 // CreateWishlistRequest defines model for CreateWishlistRequest.
 type CreateWishlistRequest struct {
-	Description *string `json:"description,omitempty"`
-	Title       string  `json:"title"`
+	Description           *string `json:"description,omitempty"`
+	HideReservedFromOwner *bool   `json:"hide_reserved_from_owner,omitempty"`
+	Title                 string  `json:"title"`
 }
 
 // HealthLiveResponse defines model for HealthLiveResponse.
@@ -184,12 +200,24 @@ type RegisterRequest struct {
 	Password string              `json:"password"`
 }
 
+// ReserveWishlistItemRequest defines model for ReserveWishlistItemRequest.
+type ReserveWishlistItemRequest struct {
+	GuestName *string `json:"guest_name,omitempty"`
+}
+
+// ReserveWishlistItemResponse defines model for ReserveWishlistItemResponse.
+type ReserveWishlistItemResponse struct {
+	Item             WishlistItem `json:"item"`
+	ReservationToken string       `json:"reservation_token"`
+}
+
 // SharedWishlistResponse defines model for SharedWishlistResponse.
 type SharedWishlistResponse struct {
 	CreatedAt   time.Time          `json:"created_at"`
 	Description string             `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
 	Items       []WishlistItem     `json:"items"`
+	Summary     WishlistSummary    `json:"summary"`
 	Title       string             `json:"title"`
 	UpdatedAt   time.Time          `json:"updated_at"`
 }
@@ -216,14 +244,16 @@ type UpdateCatalogItemRequest struct {
 
 // UpdateWishlistItemRequest defines model for UpdateWishlistItemRequest.
 type UpdateWishlistItemRequest struct {
-	Note   *string             `json:"note,omitempty"`
-	Status *WishlistItemStatus `json:"status,omitempty"`
+	Note     *string               `json:"note,omitempty"`
+	Priority *WishlistItemPriority `json:"priority,omitempty"`
+	Status   *WishlistItemStatus   `json:"status,omitempty"`
 }
 
 // UpdateWishlistRequest defines model for UpdateWishlistRequest.
 type UpdateWishlistRequest struct {
-	Description *string `json:"description,omitempty"`
-	Title       *string `json:"title,omitempty"`
+	Description           *string `json:"description,omitempty"`
+	HideReservedFromOwner *bool   `json:"hide_reserved_from_owner,omitempty"`
+	Title                 *string `json:"title,omitempty"`
 }
 
 // UserProfile defines model for UserProfile.
@@ -236,14 +266,15 @@ type UserProfile struct {
 
 // Wishlist defines model for Wishlist.
 type Wishlist struct {
-	CreatedAt   time.Time          `json:"created_at"`
-	Description string             `json:"description"`
-	Id          openapi_types.UUID `json:"id"`
-	IsShared    bool               `json:"is_shared"`
-	ItemCount   int64              `json:"item_count"`
-	ShareToken  *string            `json:"share_token"`
-	Title       string             `json:"title"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+	CreatedAt             time.Time          `json:"created_at"`
+	Description           string             `json:"description"`
+	HideReservedFromOwner bool               `json:"hide_reserved_from_owner"`
+	Id                    openapi_types.UUID `json:"id"`
+	IsShared              bool               `json:"is_shared"`
+	ItemCount             int64              `json:"item_count"`
+	ShareToken            *string            `json:"share_token"`
+	Title                 string             `json:"title"`
+	UpdatedAt             time.Time          `json:"updated_at"`
 }
 
 // WishlistCatalogItemSummary defines model for WishlistCatalogItemSummary.
@@ -258,29 +289,46 @@ type WishlistCatalogItemSummary struct {
 	Url        string             `json:"url"`
 }
 
+// WishlistCurrencyTotal defines model for WishlistCurrencyTotal.
+type WishlistCurrencyTotal struct {
+	Currency       string `json:"currency"`
+	PurchasedMinor int64  `json:"purchased_minor"`
+	ReservedMinor  int64  `json:"reserved_minor"`
+	TotalMinor     int64  `json:"total_minor"`
+	WantedMinor    int64  `json:"wanted_minor"`
+}
+
 // WishlistDetail defines model for WishlistDetail.
 type WishlistDetail struct {
-	CreatedAt   time.Time          `json:"created_at"`
-	Description string             `json:"description"`
-	Id          openapi_types.UUID `json:"id"`
-	IsShared    bool               `json:"is_shared"`
-	Items       []WishlistItem     `json:"items"`
-	ShareToken  *string            `json:"share_token"`
-	Title       string             `json:"title"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+	CreatedAt             time.Time          `json:"created_at"`
+	Description           string             `json:"description"`
+	HideReservedFromOwner bool               `json:"hide_reserved_from_owner"`
+	Id                    openapi_types.UUID `json:"id"`
+	IsShared              bool               `json:"is_shared"`
+	Items                 []WishlistItem     `json:"items"`
+	ShareToken            *string            `json:"share_token"`
+	Summary               WishlistSummary    `json:"summary"`
+	Title                 string             `json:"title"`
+	UpdatedAt             time.Time          `json:"updated_at"`
 }
 
 // WishlistItem defines model for WishlistItem.
 type WishlistItem struct {
-	CatalogItemId openapi_types.UUID         `json:"catalog_item_id"`
-	CreatedAt     time.Time                  `json:"created_at"`
-	Id            openapi_types.UUID         `json:"id"`
-	Item          WishlistCatalogItemSummary `json:"item"`
-	Note          string                     `json:"note"`
-	Status        WishlistItemStatus         `json:"status"`
-	UpdatedAt     time.Time                  `json:"updated_at"`
-	WishlistId    openapi_types.UUID         `json:"wishlist_id"`
+	CatalogItemId  openapi_types.UUID         `json:"catalog_item_id"`
+	CreatedAt      time.Time                  `json:"created_at"`
+	Id             openapi_types.UUID         `json:"id"`
+	Item           WishlistCatalogItemSummary `json:"item"`
+	Note           string                     `json:"note"`
+	Priority       WishlistItemPriority       `json:"priority"`
+	ReservedAt     *time.Time                 `json:"reserved_at"`
+	ReservedByName string                     `json:"reserved_by_name"`
+	Status         WishlistItemStatus         `json:"status"`
+	UpdatedAt      time.Time                  `json:"updated_at"`
+	WishlistId     openapi_types.UUID         `json:"wishlist_id"`
 }
+
+// WishlistItemPriority defines model for WishlistItemPriority.
+type WishlistItemPriority string
 
 // WishlistItemStatus defines model for WishlistItemStatus.
 type WishlistItemStatus string
@@ -288,6 +336,15 @@ type WishlistItemStatus string
 // WishlistListResponse defines model for WishlistListResponse.
 type WishlistListResponse struct {
 	Wishlists []Wishlist `json:"wishlists"`
+}
+
+// WishlistSummary defines model for WishlistSummary.
+type WishlistSummary struct {
+	PurchasedCount   int                     `json:"purchased_count"`
+	ReservedCount    int                     `json:"reserved_count"`
+	TotalItems       int                     `json:"total_items"`
+	TotalsByCurrency []WishlistCurrencyTotal `json:"totals_by_currency"`
+	WantedCount      int                     `json:"wanted_count"`
 }
 
 // BadGateway RFC 9457 Problem Details error response.
@@ -333,6 +390,20 @@ type ListCatalogItemsParams struct {
 	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// CancelSharedWishlistItemReservationParams defines parameters for CancelSharedWishlistItemReservation.
+type CancelSharedWishlistItemReservationParams struct {
+	XReservationToken string `json:"X-Reservation-Token"`
+}
+
+// GetWishlistParams defines parameters for GetWishlist.
+type GetWishlistParams struct {
+	Status *WishlistItemStatus    `form:"status,omitempty" json:"status,omitempty"`
+	Sort   *GetWishlistParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+}
+
+// GetWishlistParamsSort defines parameters for GetWishlist.
+type GetWishlistParamsSort string
+
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
 
@@ -368,6 +439,9 @@ type PreviewCatalogLinkJSONRequestBody = PreviewCatalogLinkRequest
 
 // CreateWishlistJSONRequestBody defines body for CreateWishlist for application/json ContentType.
 type CreateWishlistJSONRequestBody = CreateWishlistRequest
+
+// ReserveSharedWishlistItemJSONRequestBody defines body for ReserveSharedWishlistItem for application/json ContentType.
+type ReserveSharedWishlistItemJSONRequestBody = ReserveWishlistItemRequest
 
 // UpdateWishlistJSONRequestBody defines body for UpdateWishlist for application/json ContentType.
 type UpdateWishlistJSONRequestBody = UpdateWishlistRequest
@@ -443,12 +517,18 @@ type ServerInterface interface {
 	// Get a publicly shared wishlist (read-only)
 	// (GET /api/v1/wishlists/shared/{token})
 	GetSharedWishlist(w http.ResponseWriter, r *http.Request, token string)
+	// Cancel a guest reservation on a shared wishlist item
+	// (DELETE /api/v1/wishlists/shared/{token}/items/{itemId}/reserve)
+	CancelSharedWishlistItemReservation(w http.ResponseWriter, r *http.Request, token string, itemId openapi_types.UUID, params CancelSharedWishlistItemReservationParams)
+	// Reserve an item in a shared wishlist as a guest
+	// (POST /api/v1/wishlists/shared/{token}/items/{itemId}/reserve)
+	ReserveSharedWishlistItem(w http.ResponseWriter, r *http.Request, token string, itemId openapi_types.UUID)
 	// Delete a wishlist
 	// (DELETE /api/v1/wishlists/{wishlistId})
 	DeleteWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
 	// Get a wishlist with its items
 	// (GET /api/v1/wishlists/{wishlistId})
-	GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
+	GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, params GetWishlistParams)
 	// Update a wishlist
 	// (PATCH /api/v1/wishlists/{wishlistId})
 	UpdateWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
@@ -605,6 +685,18 @@ func (_ Unimplemented) GetSharedWishlist(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// Cancel a guest reservation on a shared wishlist item
+// (DELETE /api/v1/wishlists/shared/{token}/items/{itemId}/reserve)
+func (_ Unimplemented) CancelSharedWishlistItemReservation(w http.ResponseWriter, r *http.Request, token string, itemId openapi_types.UUID, params CancelSharedWishlistItemReservationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Reserve an item in a shared wishlist as a guest
+// (POST /api/v1/wishlists/shared/{token}/items/{itemId}/reserve)
+func (_ Unimplemented) ReserveSharedWishlistItem(w http.ResponseWriter, r *http.Request, token string, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Delete a wishlist
 // (DELETE /api/v1/wishlists/{wishlistId})
 func (_ Unimplemented) DeleteWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
@@ -613,7 +705,7 @@ func (_ Unimplemented) DeleteWishlist(w http.ResponseWriter, r *http.Request, wi
 
 // Get a wishlist with its items
 // (GET /api/v1/wishlists/{wishlistId})
-func (_ Unimplemented) GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+func (_ Unimplemented) GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, params GetWishlistParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1194,6 +1286,102 @@ func (siw *ServerInterfaceWrapper) GetSharedWishlist(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// CancelSharedWishlistItemReservation operation middleware
+func (siw *ServerInterfaceWrapper) CancelSharedWishlistItemReservation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CancelSharedWishlistItemReservationParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Reservation-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Reservation-Token")]; found {
+		var XReservationToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Reservation-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Reservation-Token", valueList[0], &XReservationToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Reservation-Token", Err: err})
+			return
+		}
+
+		params.XReservationToken = XReservationToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Reservation-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Reservation-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelSharedWishlistItemReservation(w, r, token, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReserveSharedWishlistItem operation middleware
+func (siw *ServerInterfaceWrapper) ReserveSharedWishlistItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReserveSharedWishlistItem(w, r, token, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteWishlist operation middleware
 func (siw *ServerInterfaceWrapper) DeleteWishlist(w http.ResponseWriter, r *http.Request) {
 
@@ -1245,8 +1433,27 @@ func (siw *ServerInterfaceWrapper) GetWishlist(w http.ResponseWriter, r *http.Re
 
 	r = r.WithContext(ctx)
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWishlistParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "status", r.URL.Query(), &params.Status)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "sort", r.URL.Query(), &params.Sort)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetWishlist(w, r, wishlistId)
+		siw.Handler.GetWishlist(w, r, wishlistId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1663,6 +1870,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/wishlists/shared/{token}", wrapper.GetSharedWishlist)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/wishlists/shared/{token}/items/{itemId}/reserve", wrapper.CancelSharedWishlistItemReservation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/wishlists/shared/{token}/items/{itemId}/reserve", wrapper.ReserveSharedWishlistItem)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/wishlists/{wishlistId}", wrapper.DeleteWishlist)
@@ -2680,6 +2893,120 @@ func (response GetSharedWishlist404ApplicationProblemPlusJSONResponse) VisitGetS
 	return json.NewEncoder(w).Encode(response)
 }
 
+type CancelSharedWishlistItemReservationRequestObject struct {
+	Token  string             `json:"token"`
+	ItemId openapi_types.UUID `json:"itemId"`
+	Params CancelSharedWishlistItemReservationParams
+}
+
+type CancelSharedWishlistItemReservationResponseObject interface {
+	VisitCancelSharedWishlistItemReservationResponse(w http.ResponseWriter) error
+}
+
+type CancelSharedWishlistItemReservation204Response struct {
+}
+
+func (response CancelSharedWishlistItemReservation204Response) VisitCancelSharedWishlistItemReservationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelSharedWishlistItemReservation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelSharedWishlistItemReservation401ApplicationProblemPlusJSONResponse) VisitCancelSharedWishlistItemReservationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CancelSharedWishlistItemReservation404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelSharedWishlistItemReservation404ApplicationProblemPlusJSONResponse) VisitCancelSharedWishlistItemReservationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CancelSharedWishlistItemReservation409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelSharedWishlistItemReservation409ApplicationProblemPlusJSONResponse) VisitCancelSharedWishlistItemReservationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReserveSharedWishlistItemRequestObject struct {
+	Token  string             `json:"token"`
+	ItemId openapi_types.UUID `json:"itemId"`
+	Body   *ReserveSharedWishlistItemJSONRequestBody
+}
+
+type ReserveSharedWishlistItemResponseObject interface {
+	VisitReserveSharedWishlistItemResponse(w http.ResponseWriter) error
+}
+
+type ReserveSharedWishlistItem200JSONResponse ReserveWishlistItemResponse
+
+func (response ReserveSharedWishlistItem200JSONResponse) VisitReserveSharedWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReserveSharedWishlistItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReserveSharedWishlistItem400ApplicationProblemPlusJSONResponse) VisitReserveSharedWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReserveSharedWishlistItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReserveSharedWishlistItem404ApplicationProblemPlusJSONResponse) VisitReserveSharedWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReserveSharedWishlistItem409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReserveSharedWishlistItem409ApplicationProblemPlusJSONResponse) VisitReserveSharedWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReserveSharedWishlistItem422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReserveSharedWishlistItem422ApplicationProblemPlusJSONResponse) VisitReserveSharedWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type DeleteWishlistRequestObject struct {
 	WishlistId openapi_types.UUID `json:"wishlistId"`
 }
@@ -2720,6 +3047,7 @@ func (response DeleteWishlist404ApplicationProblemPlusJSONResponse) VisitDeleteW
 
 type GetWishlistRequestObject struct {
 	WishlistId openapi_types.UUID `json:"wishlistId"`
+	Params     GetWishlistParams
 }
 
 type GetWishlistResponseObject interface {
@@ -3190,6 +3518,12 @@ type StrictServerInterface interface {
 	// Get a publicly shared wishlist (read-only)
 	// (GET /api/v1/wishlists/shared/{token})
 	GetSharedWishlist(ctx context.Context, request GetSharedWishlistRequestObject) (GetSharedWishlistResponseObject, error)
+	// Cancel a guest reservation on a shared wishlist item
+	// (DELETE /api/v1/wishlists/shared/{token}/items/{itemId}/reserve)
+	CancelSharedWishlistItemReservation(ctx context.Context, request CancelSharedWishlistItemReservationRequestObject) (CancelSharedWishlistItemReservationResponseObject, error)
+	// Reserve an item in a shared wishlist as a guest
+	// (POST /api/v1/wishlists/shared/{token}/items/{itemId}/reserve)
+	ReserveSharedWishlistItem(ctx context.Context, request ReserveSharedWishlistItemRequestObject) (ReserveSharedWishlistItemResponseObject, error)
 	// Delete a wishlist
 	// (DELETE /api/v1/wishlists/{wishlistId})
 	DeleteWishlist(ctx context.Context, request DeleteWishlistRequestObject) (DeleteWishlistResponseObject, error)
@@ -3855,6 +4189,68 @@ func (sh *strictHandler) GetSharedWishlist(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// CancelSharedWishlistItemReservation operation middleware
+func (sh *strictHandler) CancelSharedWishlistItemReservation(w http.ResponseWriter, r *http.Request, token string, itemId openapi_types.UUID, params CancelSharedWishlistItemReservationParams) {
+	var request CancelSharedWishlistItemReservationRequestObject
+
+	request.Token = token
+	request.ItemId = itemId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CancelSharedWishlistItemReservation(ctx, request.(CancelSharedWishlistItemReservationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelSharedWishlistItemReservation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelSharedWishlistItemReservationResponseObject); ok {
+		if err := validResponse.VisitCancelSharedWishlistItemReservationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReserveSharedWishlistItem operation middleware
+func (sh *strictHandler) ReserveSharedWishlistItem(w http.ResponseWriter, r *http.Request, token string, itemId openapi_types.UUID) {
+	var request ReserveSharedWishlistItemRequestObject
+
+	request.Token = token
+	request.ItemId = itemId
+
+	var body ReserveSharedWishlistItemJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReserveSharedWishlistItem(ctx, request.(ReserveSharedWishlistItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReserveSharedWishlistItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReserveSharedWishlistItemResponseObject); ok {
+		if err := validResponse.VisitReserveSharedWishlistItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteWishlist operation middleware
 func (sh *strictHandler) DeleteWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
 	var request DeleteWishlistRequestObject
@@ -3882,10 +4278,11 @@ func (sh *strictHandler) DeleteWishlist(w http.ResponseWriter, r *http.Request, 
 }
 
 // GetWishlist operation middleware
-func (sh *strictHandler) GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+func (sh *strictHandler) GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, params GetWishlistParams) {
 	var request GetWishlistRequestObject
 
 	request.WishlistId = wishlistId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetWishlist(ctx, request.(GetWishlistRequestObject))
@@ -4137,71 +4534,78 @@ func (sh *strictHandler) GetHealthReady(w http.ResponseWriter, r *http.Request) 
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

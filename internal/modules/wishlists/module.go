@@ -27,8 +27,9 @@ func NewModule(pool *pgxpool.Pool, catalogMod *catalog.Module) *Module {
 	deleteWishlist := command.NewDeleteWishlistHandler(wishlistRepo)
 	shareWishlist := command.NewShareWishlistHandler(wishlistRepo)
 	addItem := command.NewAddWishlistItemHandler(wishlistRepo, wishlistItemRepo, catalogAdapter)
-	updateItem := command.NewUpdateWishlistItemHandler(wishlistItemRepo, catalogAdapter)
+	updateItem := command.NewUpdateWishlistItemHandler(wishlistRepo, wishlistItemRepo, catalogAdapter)
 	removeItem := command.NewRemoveWishlistItemHandler(wishlistItemRepo)
+	reserveItem := command.NewReserveWishlistItemHandler(wishlistRepo, wishlistItemRepo, catalogAdapter)
 	listWishlists := query.NewListWishlistsHandler(wishlistRepo)
 	getWishlist := query.NewGetWishlistHandler(wishlistRepo, wishlistItemRepo, catalogAdapter)
 
@@ -40,6 +41,7 @@ func NewModule(pool *pgxpool.Pool, catalogMod *catalog.Module) *Module {
 		addItem,
 		updateItem,
 		removeItem,
+		reserveItem,
 		listWishlists,
 		getWishlist,
 	)

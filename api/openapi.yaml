@@ -621,6 +621,80 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/wishlists/shared/{token}/items/{itemId}/reserve:
+    post:
+      summary: Reserve an item in a shared wishlist as a guest
+      operationId: reserveSharedWishlistItem
+      tags:
+        - Wishlists
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReserveWishlistItemRequest"
+      responses:
+        "200":
+          description: Item reserved by guest
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReserveWishlistItemResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      summary: Cancel a guest reservation on a shared wishlist item
+      operationId: cancelSharedWishlistItemReservation
+      tags:
+        - Wishlists
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Reservation-Token
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "204":
+          description: Reservation cancelled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /api/v1/wishlists/{wishlistId}:
     get:
       summary: Get a wishlist with its items
@@ -636,6 +710,18 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/WishlistItemStatus"
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum:
+              - newest
+              - priority
+            default: newest
       responses:
         "200":
           description: Wishlist details with items
@@ -1251,7 +1337,59 @@ components:
       type: string
       enum:
         - wanted
+        - reserved
         - purchased
+    WishlistItemPriority:
+      type: string
+      enum:
+        - low
+        - normal
+        - high
+    WishlistCurrencyTotal:
+      type: object
+      required:
+        - currency
+        - total_minor
+        - wanted_minor
+        - reserved_minor
+        - purchased_minor
+      properties:
+        currency:
+          type: string
+          example: KZT
+        total_minor:
+          type: integer
+          format: int64
+        wanted_minor:
+          type: integer
+          format: int64
+        reserved_minor:
+          type: integer
+          format: int64
+        purchased_minor:
+          type: integer
+          format: int64
+    WishlistSummary:
+      type: object
+      required:
+        - total_items
+        - wanted_count
+        - reserved_count
+        - purchased_count
+        - totals_by_currency
+      properties:
+        total_items:
+          type: integer
+        wanted_count:
+          type: integer
+        reserved_count:
+          type: integer
+        purchased_count:
+          type: integer
+        totals_by_currency:
+          type: array
+          items:
+            $ref: "#/components/schemas/WishlistCurrencyTotal"
     Wishlist:
       type: object
       required:
@@ -1259,6 +1397,7 @@ components:
         - title
         - description
         - is_shared
+        - hide_reserved_from_owner
         - item_count
         - created_at
         - updated_at
@@ -1277,6 +1416,8 @@ components:
         share_token:
           type: string
           nullable: true
+        hide_reserved_from_owner:
+          type: boolean
         item_count:
           type: integer
           format: int64
@@ -1332,7 +1473,9 @@ components:
         - wishlist_id
         - catalog_item_id
         - status
+        - priority
         - note
+        - reserved_by_name
         - item
         - created_at
         - updated_at
@@ -1348,8 +1491,16 @@ components:
           format: uuid
         status:
           $ref: "#/components/schemas/WishlistItemStatus"
+        priority:
+          $ref: "#/components/schemas/WishlistItemPriority"
         note:
           type: string
+        reserved_by_name:
+          type: string
+        reserved_at:
+          type: string
+          format: date-time
+          nullable: true
         item:
           $ref: "#/components/schemas/WishlistCatalogItemSummary"
         created_at:
@@ -1365,6 +1516,8 @@ components:
         - title
         - description
         - is_shared
+        - hide_reserved_from_owner
+        - summary
         - items
         - created_at
         - updated_at
@@ -1381,6 +1534,10 @@ components:
         share_token:
           type: string
           nullable: true
+        hide_reserved_from_owner:
+          type: boolean
+        summary:
+          $ref: "#/components/schemas/WishlistSummary"
         items:
           type: array
           items:
@@ -1397,6 +1554,7 @@ components:
         - id
         - title
         - description
+        - summary
         - items
         - created_at
         - updated_at
@@ -1408,6 +1566,8 @@ components:
           type: string
         description:
           type: string
+        summary:
+          $ref: "#/components/schemas/WishlistSummary"
         items:
           type: array
           items:
@@ -1431,6 +1591,8 @@ components:
         description:
           type: string
           maxLength: 500
+        hide_reserved_from_owner:
+          type: boolean
     UpdateWishlistRequest:
       type: object
       properties:
@@ -1441,6 +1603,8 @@ components:
         description:
           type: string
           maxLength: 500
+        hide_reserved_from_owner:
+          type: boolean
     AddWishlistItemRequest:
       type: object
       required:
@@ -1451,6 +1615,8 @@ components:
           format: uuid
         status:
           $ref: "#/components/schemas/WishlistItemStatus"
+        priority:
+          $ref: "#/components/schemas/WishlistItemPriority"
         note:
           type: string
           maxLength: 500
@@ -1459,9 +1625,28 @@ components:
       properties:
         status:
           $ref: "#/components/schemas/WishlistItemStatus"
+        priority:
+          $ref: "#/components/schemas/WishlistItemPriority"
         note:
           type: string
           maxLength: 500
+    ReserveWishlistItemRequest:
+      type: object
+      properties:
+        guest_name:
+          type: string
+          maxLength: 80
+          example: Alex
+    ReserveWishlistItemResponse:
+      type: object
+      required:
+        - item
+        - reservation_token
+      properties:
+        item:
+          $ref: "#/components/schemas/WishlistItem"
+        reservation_token:
+          type: string
     ProblemDetails:
       type: object
       description: RFC 9457 Problem Details error response.

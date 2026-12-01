@@ -21,6 +21,7 @@ type Handler struct {
 	addItem        *command.AddWishlistItemHandler
 	updateItem     *command.UpdateWishlistItemHandler
 	removeItem     *command.RemoveWishlistItemHandler
+	reserveItem    *command.ReserveWishlistItemHandler
 	listWishlists  *query.ListWishlistsHandler
 	getWishlist    *query.GetWishlistHandler
 }
@@ -34,6 +35,7 @@ func NewHandler(
 	addItem *command.AddWishlistItemHandler,
 	updateItem *command.UpdateWishlistItemHandler,
 	removeItem *command.RemoveWishlistItemHandler,
+	reserveItem *command.ReserveWishlistItemHandler,
 	listWishlists *query.ListWishlistsHandler,
 	getWishlist *query.GetWishlistHandler,
 ) *Handler {
@@ -45,6 +47,7 @@ func NewHandler(
 		addItem:        addItem,
 		updateItem:     updateItem,
 		removeItem:     removeItem,
+		reserveItem:    reserveItem,
 		listWishlists:  listWishlists,
 		getWishlist:    getWishlist,
 	}
@@ -86,9 +89,10 @@ func (h *Handler) CreateWishlist(ctx context.Context, req generated.CreateWishli
 	}
 
 	w, err := h.createWishlist.Handle(ctx, command.CreateWishlistCommand{
-		UserID:      userID,
-		Title:       req.Body.Title,
-		Description: derefString(req.Body.Description),
+		UserID:                userID,
+		Title:                 req.Body.Title,
+		Description:           derefString(req.Body.Description),
+		HideReservedFromOwner: derefBool(req.Body.HideReservedFromOwner),
 	})
 	if err != nil {
 		switch {
@@ -117,7 +121,10 @@ func (h *Handler) GetWishlist(ctx context.Context, req generated.GetWishlistRequ
 		}, nil
 	}
 
-	detail, err := h.getWishlist.ByID(ctx, req.WishlistId, userID)
+	detail, err := h.getWishlist.ByID(ctx, req.WishlistId, userID, query.WishlistViewOptions{
+		Status: statusPtrToStringPtr(req.Params.Status),
+		Sort:   sortPtrToStringPtr(req.Params.Sort),
+	})
 	if err != nil {
 		if errors.Is(err, domain.ErrWishlistNotFound) {
 			return generated.GetWishlist404ApplicationProblemPlusJSONResponse{
@@ -145,6 +152,66 @@ func (h *Handler) GetSharedWishlist(ctx context.Context, req generated.GetShared
 	return generated.GetSharedWishlist200JSONResponse(toSharedWishlist(detail)), nil
 }
 
+// ReserveSharedWishlistItem handles POST /api/v1/wishlists/shared/{token}/items/{itemId}/reserve.
+func (h *Handler) ReserveSharedWishlistItem(ctx context.Context, req generated.ReserveSharedWishlistItemRequestObject) (generated.ReserveSharedWishlistItemResponseObject, error) {
+	var guestName string
+	if req.Body != nil {
+		guestName = derefString(req.Body.GuestName)
+	}
+
+	res, err := h.reserveItem.Reserve(ctx, req.Token, req.ItemId, guestName)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrWishlistNotFound), errors.Is(err, domain.ErrWishlistItemNotFound), errors.Is(err, domain.ErrCatalogItemNotFound):
+			return generated.ReserveSharedWishlistItem404ApplicationProblemPlusJSONResponse{
+				NotFoundApplicationProblemPlusJSONResponse: notFoundProb(ctx, "Shared wishlist item not found."),
+			}, nil
+		case errors.Is(err, domain.ErrWishlistItemNotAvailable):
+			return generated.ReserveSharedWishlistItem409ApplicationProblemPlusJSONResponse{
+				ConflictApplicationProblemPlusJSONResponse: conflictProb(ctx, "This item is already reserved or purchased."),
+			}, nil
+		case isValidationError(err):
+			return generated.ReserveSharedWishlistItem422ApplicationProblemPlusJSONResponse{
+				ValidationFailedApplicationProblemPlusJSONResponse: validationProb(ctx, err.Error()),
+			}, nil
+		default:
+			return nil, err
+		}
+	}
+
+	return generated.ReserveSharedWishlistItem200JSONResponse{
+		Item:             toWishlistItem(res.Item),
+		ReservationToken: res.ReservationToken,
+	}, nil
+}
+
+// CancelSharedWishlistItemReservation handles DELETE /api/v1/wishlists/shared/{token}/items/{itemId}/reserve.
+func (h *Handler) CancelSharedWishlistItemReservation(ctx context.Context, req generated.CancelSharedWishlistItemReservationRequestObject) (generated.CancelSharedWishlistItemReservationResponseObject, error) {
+	err := h.reserveItem.Cancel(ctx, req.Token, req.ItemId, req.Params.XReservationToken)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidReservationToken):
+			return generated.CancelSharedWishlistItemReservation401ApplicationProblemPlusJSONResponse{
+				UnauthorizedApplicationProblemPlusJSONResponse: generated.UnauthorizedApplicationProblemPlusJSONResponse(
+					toProblemDetails(ctx, problem.Unauthorized("Invalid reservation token.")),
+				),
+			}, nil
+		case errors.Is(err, domain.ErrWishlistNotFound), errors.Is(err, domain.ErrWishlistItemNotFound):
+			return generated.CancelSharedWishlistItemReservation404ApplicationProblemPlusJSONResponse{
+				NotFoundApplicationProblemPlusJSONResponse: notFoundProb(ctx, "Shared wishlist item not found."),
+			}, nil
+		case errors.Is(err, domain.ErrWishlistItemNotReserved):
+			return generated.CancelSharedWishlistItemReservation409ApplicationProblemPlusJSONResponse{
+				ConflictApplicationProblemPlusJSONResponse: conflictProb(ctx, "This item is not currently reserved."),
+			}, nil
+		default:
+			return nil, err
+		}
+	}
+
+	return generated.CancelSharedWishlistItemReservation204Response{}, nil
+}
+
 // UpdateWishlist handles PATCH /api/v1/wishlists/{wishlistId}.
 func (h *Handler) UpdateWishlist(ctx context.Context, req generated.UpdateWishlistRequestObject) (generated.UpdateWishlistResponseObject, error) {
 	userID, ok := middleware.UserIDFromContext(ctx)
@@ -160,10 +227,11 @@ func (h *Handler) UpdateWishlist(ctx context.Context, req generated.UpdateWishli
 	}
 
 	w, err := h.updateWishlist.Handle(ctx, command.UpdateWishlistCommand{
-		ID:          req.WishlistId,
-		UserID:      userID,
-		Title:       req.Body.Title,
-		Description: req.Body.Description,
+		ID:                    req.WishlistId,
+		UserID:                userID,
+		Title:                 req.Body.Title,
+		Description:           req.Body.Description,
+		HideReservedFromOwner: req.Body.HideReservedFromOwner,
 	})
 	if err != nil {
 		switch {
@@ -270,6 +338,7 @@ func (h *Handler) AddWishlistItem(ctx context.Context, req generated.AddWishlist
 		UserID:        userID,
 		CatalogItemID: req.Body.CatalogItemId,
 		Status:        statusPtrToStringPtr(req.Body.Status),
+		Priority:      priorityPtrToStringPtr(req.Body.Priority),
 		Note:          derefString(req.Body.Note),
 	})
 	if err != nil {
@@ -317,11 +386,12 @@ func (h *Handler) UpdateWishlistItem(ctx context.Context, req generated.UpdateWi
 		WishlistID: req.WishlistId,
 		UserID:     userID,
 		Status:     statusPtrToStringPtr(req.Body.Status),
+		Priority:   priorityPtrToStringPtr(req.Body.Priority),
 		Note:       req.Body.Note,
 	})
 	if err != nil {
 		switch {
-		case errors.Is(err, domain.ErrWishlistItemNotFound), errors.Is(err, domain.ErrCatalogItemNotFound):
+		case errors.Is(err, domain.ErrWishlistNotFound), errors.Is(err, domain.ErrWishlistItemNotFound), errors.Is(err, domain.ErrCatalogItemNotFound):
 			return generated.UpdateWishlistItem404ApplicationProblemPlusJSONResponse{
 				NotFoundApplicationProblemPlusJSONResponse: notFoundProb(ctx, "Wishlist item not found."),
 			}, nil
@@ -362,7 +432,11 @@ func isValidationError(err error) bool {
 	return errors.Is(err, domain.ErrInvalidWishlistTitle) ||
 		errors.Is(err, domain.ErrInvalidDescription) ||
 		errors.Is(err, domain.ErrInvalidItemStatus) ||
-		errors.Is(err, domain.ErrInvalidNote)
+		errors.Is(err, domain.ErrInvalidOwnerItemStatus) ||
+		errors.Is(err, domain.ErrInvalidItemPriority) ||
+		errors.Is(err, domain.ErrInvalidNote) ||
+		errors.Is(err, domain.ErrInvalidGuestName) ||
+		errors.Is(err, domain.ErrInvalidSort)
 }
 
 func unauthorizedProb(ctx context.Context) generated.UnauthorizedApplicationProblemPlusJSONResponse {
