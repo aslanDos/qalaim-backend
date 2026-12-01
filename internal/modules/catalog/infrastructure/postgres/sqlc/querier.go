@@ -18,6 +18,7 @@ type Querier interface {
 	DeleteItem(ctx context.Context, arg DeleteItemParams) (int64, error)
 	GetCategoryByID(ctx context.Context, arg GetCategoryByIDParams) (CatalogCategory, error)
 	GetItemByID(ctx context.Context, arg GetItemByIDParams) (CatalogItem, error)
+	GetItemsByIDs(ctx context.Context, arg GetItemsByIDsParams) ([]CatalogItem, error)
 	ListCategories(ctx context.Context, userID uuid.UUID) ([]CatalogCategory, error)
 	ListItems(ctx context.Context, arg ListItemsParams) ([]CatalogItem, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (CatalogCategory, error)

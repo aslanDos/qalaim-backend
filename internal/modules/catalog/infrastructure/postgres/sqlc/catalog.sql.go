@@ -233,6 +233,50 @@ func (q *Queries) GetItemByID(ctx context.Context, arg GetItemByIDParams) (Catal
 	return i, err
 }
 
+const getItemsByIDs = `-- name: GetItemsByIDs :many
+SELECT id, user_id, category_id, title, url, price_minor, currency, store, image_url, notes, created_at, updated_at
+FROM catalog_items
+WHERE user_id = $1 AND id = ANY($2::uuid[])
+`
+
+type GetItemsByIDsParams struct {
+	UserID uuid.UUID
+	Ids    []uuid.UUID
+}
+
+func (q *Queries) GetItemsByIDs(ctx context.Context, arg GetItemsByIDsParams) ([]CatalogItem, error) {
+	rows, err := q.db.Query(ctx, getItemsByIDs, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CatalogItem
+	for rows.Next() {
+		var i CatalogItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.CategoryID,
+			&i.Title,
+			&i.Url,
+			&i.PriceMinor,
+			&i.Currency,
+			&i.Store,
+			&i.ImageUrl,
+			&i.Notes,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategories = `-- name: ListCategories :many
 SELECT id, user_id, name, description, created_at, updated_at
 FROM catalog_categories

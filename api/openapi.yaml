@@ -17,6 +17,8 @@ tags:
     description: Authenticated user profile
   - name: Catalog
     description: Personal shopping catalog categories and saved items
+  - name: Wishlists
+    description: Curated wishlists, item statuses, and public read-only sharing
 paths:
   /health/live:
     get:
@@ -520,6 +522,317 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/wishlists:
+    get:
+      summary: List user wishlists
+      operationId: listWishlists
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of user wishlists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WishlistListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Create a wishlist
+      operationId: createWishlist
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWishlistRequest"
+      responses:
+        "201":
+          description: Wishlist created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wishlist"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+  /api/v1/wishlists/shared/{token}:
+    get:
+      summary: Get a publicly shared wishlist (read-only)
+      operationId: getSharedWishlist
+      tags:
+        - Wishlists
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Shared wishlist read-only view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedWishlistResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/wishlists/{wishlistId}:
+    get:
+      summary: Get a wishlist with its items
+      operationId: getWishlist
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishlistId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Wishlist details with items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WishlistDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Update a wishlist
+      operationId: updateWishlist
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishlistId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWishlistRequest"
+      responses:
+        "200":
+          description: Wishlist updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wishlist"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      summary: Delete a wishlist
+      operationId: deleteWishlist
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishlistId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Wishlist deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/wishlists/{wishlistId}/share:
+    post:
+      summary: Enable or rotate public read-only share link for a wishlist
+      operationId: enableWishlistShare
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishlistId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Wishlist sharing enabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wishlist"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Disable public share link for a wishlist
+      operationId: disableWishlistShare
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishlistId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Wishlist sharing disabled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/wishlists/{wishlistId}/items:
+    post:
+      summary: Add a catalog item to a wishlist
+      operationId: addWishlistItem
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishlistId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddWishlistItemRequest"
+      responses:
+        "201":
+          description: Item added to wishlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WishlistItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+  /api/v1/wishlists/{wishlistId}/items/{itemId}:
+    patch:
+      summary: Update a wishlist item's status or note
+      operationId: updateWishlistItem
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishlistId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWishlistItemRequest"
+      responses:
+        "200":
+          description: Wishlist item updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WishlistItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      summary: Remove an item from a wishlist
+      operationId: removeWishlistItem
+      tags:
+        - Wishlists
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishlistId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Item removed from wishlist
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -865,6 +1178,221 @@ components:
           type: integer
           format: int64
           example: 245760
+    WishlistItemStatus:
+      type: string
+      enum:
+        - wanted
+        - purchased
+    Wishlist:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - is_shared
+        - item_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: Birthday Gifts
+        description:
+          type: string
+          example: Ideas for upcoming birthday
+        is_shared:
+          type: boolean
+        share_token:
+          type: string
+          nullable: true
+        item_count:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    WishlistListResponse:
+      type: object
+      required:
+        - wishlists
+      properties:
+        wishlists:
+          type: array
+          items:
+            $ref: "#/components/schemas/Wishlist"
+    WishlistCatalogItemSummary:
+      type: object
+      required:
+        - id
+        - title
+        - url
+        - store
+        - image_url
+        - notes
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        url:
+          type: string
+        price_minor:
+          type: integer
+          format: int64
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        store:
+          type: string
+        image_url:
+          type: string
+        notes:
+          type: string
+    WishlistItem:
+      type: object
+      required:
+        - id
+        - wishlist_id
+        - catalog_item_id
+        - status
+        - note
+        - item
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        wishlist_id:
+          type: string
+          format: uuid
+        catalog_item_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/WishlistItemStatus"
+        note:
+          type: string
+        item:
+          $ref: "#/components/schemas/WishlistCatalogItemSummary"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    WishlistDetail:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - is_shared
+        - items
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        is_shared:
+          type: boolean
+        share_token:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WishlistItem"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    SharedWishlistResponse:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - items
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WishlistItem"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CreateWishlistRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: Birthday Gifts
+        description:
+          type: string
+          maxLength: 500
+    UpdateWishlistRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+    AddWishlistItemRequest:
+      type: object
+      required:
+        - catalog_item_id
+      properties:
+        catalog_item_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/WishlistItemStatus"
+        note:
+          type: string
+          maxLength: 500
+    UpdateWishlistItemRequest:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/WishlistItemStatus"
+        note:
+          type: string
+          maxLength: 500
     ProblemDetails:
       type: object
       description: RFC 9457 Problem Details error response.

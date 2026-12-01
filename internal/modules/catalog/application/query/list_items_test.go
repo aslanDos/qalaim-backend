@@ -27,6 +27,10 @@ func (s *stubItemRepo) GetByID(_ context.Context, _, _ uuid.UUID) (entity.Item, 
 	return entity.Item{}, domain.ErrItemNotFound
 }
 
+func (s *stubItemRepo) GetByIDs(_ context.Context, _ uuid.UUID, _ []uuid.UUID) ([]entity.Item, error) {
+	return nil, nil
+}
+
 func (s *stubItemRepo) List(_ context.Context, filter repository.ItemFilter) (repository.ItemListResult, error) {
 	s.lastFilter = filter
 	return s.result, nil

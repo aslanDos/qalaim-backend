@@ -26,6 +26,8 @@ import (
 	cataloghttp "qalaim-backend/internal/modules/catalog/delivery/http"
 	"qalaim-backend/internal/modules/users"
 	usershttp "qalaim-backend/internal/modules/users/delivery/http"
+	"qalaim-backend/internal/modules/wishlists"
+	wishlistshttp "qalaim-backend/internal/modules/wishlists/delivery/http"
 	"qalaim-backend/internal/platform/database"
 	httpserver "qalaim-backend/internal/platform/http"
 	"qalaim-backend/internal/platform/http/generated"
@@ -35,10 +37,11 @@ import (
 )
 
 type integrationServer struct {
-	health  *health.Handler
-	auth    *authhttp.Handler
-	users   *usershttp.Handler
-	catalog *cataloghttp.Handler
+	health    *health.Handler
+	auth      *authhttp.Handler
+	users     *usershttp.Handler
+	catalog   *cataloghttp.Handler
+	wishlists *wishlistshttp.Handler
 }
 
 func (s *integrationServer) GetHealthLive(ctx context.Context, req generated.GetHealthLiveRequestObject) (generated.GetHealthLiveResponseObject, error) {
@@ -97,6 +100,39 @@ func (s *integrationServer) DeleteCatalogItem(ctx context.Context, req generated
 }
 func (s *integrationServer) UploadCatalogImage(ctx context.Context, req generated.UploadCatalogImageRequestObject) (generated.UploadCatalogImageResponseObject, error) {
 	return s.catalog.UploadCatalogImage(ctx, req)
+}
+func (s *integrationServer) ListWishlists(ctx context.Context, req generated.ListWishlistsRequestObject) (generated.ListWishlistsResponseObject, error) {
+	return s.wishlists.ListWishlists(ctx, req)
+}
+func (s *integrationServer) CreateWishlist(ctx context.Context, req generated.CreateWishlistRequestObject) (generated.CreateWishlistResponseObject, error) {
+	return s.wishlists.CreateWishlist(ctx, req)
+}
+func (s *integrationServer) GetSharedWishlist(ctx context.Context, req generated.GetSharedWishlistRequestObject) (generated.GetSharedWishlistResponseObject, error) {
+	return s.wishlists.GetSharedWishlist(ctx, req)
+}
+func (s *integrationServer) GetWishlist(ctx context.Context, req generated.GetWishlistRequestObject) (generated.GetWishlistResponseObject, error) {
+	return s.wishlists.GetWishlist(ctx, req)
+}
+func (s *integrationServer) UpdateWishlist(ctx context.Context, req generated.UpdateWishlistRequestObject) (generated.UpdateWishlistResponseObject, error) {
+	return s.wishlists.UpdateWishlist(ctx, req)
+}
+func (s *integrationServer) DeleteWishlist(ctx context.Context, req generated.DeleteWishlistRequestObject) (generated.DeleteWishlistResponseObject, error) {
+	return s.wishlists.DeleteWishlist(ctx, req)
+}
+func (s *integrationServer) EnableWishlistShare(ctx context.Context, req generated.EnableWishlistShareRequestObject) (generated.EnableWishlistShareResponseObject, error) {
+	return s.wishlists.EnableWishlistShare(ctx, req)
+}
+func (s *integrationServer) DisableWishlistShare(ctx context.Context, req generated.DisableWishlistShareRequestObject) (generated.DisableWishlistShareResponseObject, error) {
+	return s.wishlists.DisableWishlistShare(ctx, req)
+}
+func (s *integrationServer) AddWishlistItem(ctx context.Context, req generated.AddWishlistItemRequestObject) (generated.AddWishlistItemResponseObject, error) {
+	return s.wishlists.AddWishlistItem(ctx, req)
+}
+func (s *integrationServer) UpdateWishlistItem(ctx context.Context, req generated.UpdateWishlistItemRequestObject) (generated.UpdateWishlistItemResponseObject, error) {
+	return s.wishlists.UpdateWishlistItem(ctx, req)
+}
+func (s *integrationServer) RemoveWishlistItem(ctx context.Context, req generated.RemoveWishlistItemRequestObject) (generated.RemoveWishlistItemResponseObject, error) {
+	return s.wishlists.RemoveWishlistItem(ctx, req)
 }
 
 func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
@@ -174,12 +210,14 @@ func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 	usersMod := users.NewModule(pool)
 	authMod := auth.NewModule(pool, cfg.Auth, usersMod)
 	catalogMod := catalog.NewModule(pool, nil, cfg.S3.MaxImageBytes)
+	wishlistsMod := wishlists.NewModule(pool, catalogMod)
 	healthHandler := health.NewHandler(pool, cfg.Database.HealthTimeout, log)
 	router, err := httpserver.NewRouter(cfg, log, &integrationServer{
-		health:  healthHandler,
-		auth:    authMod.HTTPHandler,
-		users:   usersMod.HTTPHandler,
-		catalog: catalogMod.HTTPHandler,
+		health:    healthHandler,
+		auth:      authMod.HTTPHandler,
+		users:     usersMod.HTTPHandler,
+		catalog:   catalogMod.HTTPHandler,
+		wishlists: wishlistsMod.HTTPHandler,
 	}, authMod.TokenParser)
 	require.NoError(t, err)
 
@@ -339,6 +377,58 @@ func TestPostgres_Migrations_River_Auth_And_Users(t *testing.T) {
 	assert.Equal(t, int64(1), listResp.Total)
 	require.Len(t, listResp.Items, 1)
 	assert.Nil(t, listResp.Items[0].CategoryId)
+
+	// 11. Wishlists CRUD, item status transitions, and public read-only sharing.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists", map[string]string{
+		"title":       "Birthday Gifts",
+		"description": "Ideas for December",
+	}, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var wlResp generated.Wishlist
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &wlResp))
+	assert.Equal(t, "Birthday Gifts", wlResp.Title)
+	assert.False(t, wlResp.IsShared)
+
+	// Add Alice's catalog item to wishlist.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists/"+wlResp.Id.String()+"/items", map[string]any{
+		"catalog_item_id": itemResp.Id.String(),
+		"note":            "US 10",
+	}, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var wlItemResp generated.WishlistItem
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &wlItemResp))
+	assert.Equal(t, generated.Wanted, wlItemResp.Status)
+	assert.Equal(t, "Pegasus 41", wlItemResp.Item.Title)
+
+	// Update wishlist item status to purchased.
+	rec = doJSON(t, router, http.MethodPatch, "/api/v1/wishlists/"+wlResp.Id.String()+"/items/"+wlItemResp.Id.String(), map[string]string{
+		"status": "purchased",
+	}, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &wlItemResp))
+	assert.Equal(t, generated.Purchased, wlItemResp.Status)
+
+	// Enable share link -> public unauthenticated GET /api/v1/wishlists/shared/{token} succeeds.
+	rec = doJSON(t, router, http.MethodPost, "/api/v1/wishlists/"+wlResp.Id.String()+"/share", nil, newLoginResp.AccessToken)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &wlResp))
+	assert.True(t, wlResp.IsShared)
+	require.NotNil(t, wlResp.ShareToken)
+
+	rec = doJSON(t, router, http.MethodGet, "/api/v1/wishlists/shared/"+*wlResp.ShareToken, nil, "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	var sharedResp generated.SharedWishlistResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &sharedResp))
+	assert.Equal(t, "Birthday Gifts", sharedResp.Title)
+	require.Len(t, sharedResp.Items, 1)
+	assert.Equal(t, generated.Purchased, sharedResp.Items[0].Status)
+
+	// Disable share link -> public link returns 404.
+	rec = doJSON(t, router, http.MethodDelete, "/api/v1/wishlists/"+wlResp.Id.String()+"/share", nil, newLoginResp.AccessToken)
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+
+	rec = doJSON(t, router, http.MethodGet, "/api/v1/wishlists/shared/"+*wlResp.ShareToken, nil, "")
+	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
 
 func doJSON(t *testing.T, h http.Handler, method, path string, body any, bearer string) *httptest.ResponseRecorder {

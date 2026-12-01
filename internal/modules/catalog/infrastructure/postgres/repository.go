@@ -154,6 +154,24 @@ func (r *ItemRepository) GetByID(ctx context.Context, id, userID uuid.UUID) (ent
 	return itemToDomain(row), nil
 }
 
+func (r *ItemRepository) GetByIDs(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) ([]entity.Item, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := r.queries.GetItemsByIDs(ctx, sqlc.GetItemsByIDsParams{
+		UserID: userID,
+		Ids:    ids,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get items by ids: %w", err)
+	}
+	items := make([]entity.Item, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, itemToDomain(row))
+	}
+	return items, nil
+}
+
 func (r *ItemRepository) List(ctx context.Context, filter repository.ItemFilter) (repository.ItemListResult, error) {
 	var uncategorized pgtype.Bool
 	if filter.Uncategorized {

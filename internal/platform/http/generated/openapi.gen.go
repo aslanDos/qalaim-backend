@@ -28,6 +28,19 @@ const (
 	BearerAuthScopes = "bearerAuth.Scopes"
 )
 
+// Defines values for WishlistItemStatus.
+const (
+	Purchased WishlistItemStatus = "purchased"
+	Wanted    WishlistItemStatus = "wanted"
+)
+
+// AddWishlistItemRequest defines model for AddWishlistItemRequest.
+type AddWishlistItemRequest struct {
+	CatalogItemId openapi_types.UUID  `json:"catalog_item_id"`
+	Note          *string             `json:"note,omitempty"`
+	Status        *WishlistItemStatus `json:"status,omitempty"`
+}
+
 // AuthResponse defines model for AuthResponse.
 type AuthResponse struct {
 	AccessToken string `json:"access_token"`
@@ -108,6 +121,12 @@ type CreateCatalogItemRequest struct {
 	Url        *string             `json:"url,omitempty"`
 }
 
+// CreateWishlistRequest defines model for CreateWishlistRequest.
+type CreateWishlistRequest struct {
+	Description *string `json:"description,omitempty"`
+	Title       string  `json:"title"`
+}
+
 // HealthLiveResponse defines model for HealthLiveResponse.
 type HealthLiveResponse struct {
 	Status string `json:"status"`
@@ -150,6 +169,16 @@ type RegisterRequest struct {
 	Password string              `json:"password"`
 }
 
+// SharedWishlistResponse defines model for SharedWishlistResponse.
+type SharedWishlistResponse struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	Items       []WishlistItem     `json:"items"`
+	Title       string             `json:"title"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+}
+
 // UpdateCatalogCategoryRequest defines model for UpdateCatalogCategoryRequest.
 type UpdateCatalogCategoryRequest struct {
 	Description *string `json:"description,omitempty"`
@@ -170,12 +199,80 @@ type UpdateCatalogItemRequest struct {
 	Url           *string             `json:"url,omitempty"`
 }
 
+// UpdateWishlistItemRequest defines model for UpdateWishlistItemRequest.
+type UpdateWishlistItemRequest struct {
+	Note   *string             `json:"note,omitempty"`
+	Status *WishlistItemStatus `json:"status,omitempty"`
+}
+
+// UpdateWishlistRequest defines model for UpdateWishlistRequest.
+type UpdateWishlistRequest struct {
+	Description *string `json:"description,omitempty"`
+	Title       *string `json:"title,omitempty"`
+}
+
 // UserProfile defines model for UserProfile.
 type UserProfile struct {
 	CreatedAt time.Time           `json:"created_at"`
 	Email     openapi_types.Email `json:"email"`
 	Id        openapi_types.UUID  `json:"id"`
 	UpdatedAt time.Time           `json:"updated_at"`
+}
+
+// Wishlist defines model for Wishlist.
+type Wishlist struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	IsShared    bool               `json:"is_shared"`
+	ItemCount   int64              `json:"item_count"`
+	ShareToken  *string            `json:"share_token"`
+	Title       string             `json:"title"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+}
+
+// WishlistCatalogItemSummary defines model for WishlistCatalogItemSummary.
+type WishlistCatalogItemSummary struct {
+	Currency   *string            `json:"currency"`
+	Id         openapi_types.UUID `json:"id"`
+	ImageUrl   string             `json:"image_url"`
+	Notes      string             `json:"notes"`
+	PriceMinor *int64             `json:"price_minor"`
+	Store      string             `json:"store"`
+	Title      string             `json:"title"`
+	Url        string             `json:"url"`
+}
+
+// WishlistDetail defines model for WishlistDetail.
+type WishlistDetail struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	IsShared    bool               `json:"is_shared"`
+	Items       []WishlistItem     `json:"items"`
+	ShareToken  *string            `json:"share_token"`
+	Title       string             `json:"title"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+}
+
+// WishlistItem defines model for WishlistItem.
+type WishlistItem struct {
+	CatalogItemId openapi_types.UUID         `json:"catalog_item_id"`
+	CreatedAt     time.Time                  `json:"created_at"`
+	Id            openapi_types.UUID         `json:"id"`
+	Item          WishlistCatalogItemSummary `json:"item"`
+	Note          string                     `json:"note"`
+	Status        WishlistItemStatus         `json:"status"`
+	UpdatedAt     time.Time                  `json:"updated_at"`
+	WishlistId    openapi_types.UUID         `json:"wishlist_id"`
+}
+
+// WishlistItemStatus defines model for WishlistItemStatus.
+type WishlistItemStatus string
+
+// WishlistListResponse defines model for WishlistListResponse.
+type WishlistListResponse struct {
+	Wishlists []Wishlist `json:"wishlists"`
 }
 
 // BadRequest RFC 9457 Problem Details error response.
@@ -248,6 +345,18 @@ type CreateCatalogItemJSONRequestBody = CreateCatalogItemRequest
 // UpdateCatalogItemJSONRequestBody defines body for UpdateCatalogItem for application/json ContentType.
 type UpdateCatalogItemJSONRequestBody = UpdateCatalogItemRequest
 
+// CreateWishlistJSONRequestBody defines body for CreateWishlist for application/json ContentType.
+type CreateWishlistJSONRequestBody = CreateWishlistRequest
+
+// UpdateWishlistJSONRequestBody defines body for UpdateWishlist for application/json ContentType.
+type UpdateWishlistJSONRequestBody = UpdateWishlistRequest
+
+// AddWishlistItemJSONRequestBody defines body for AddWishlistItem for application/json ContentType.
+type AddWishlistItemJSONRequestBody = AddWishlistItemRequest
+
+// UpdateWishlistItemJSONRequestBody defines body for UpdateWishlistItem for application/json ContentType.
+type UpdateWishlistItemJSONRequestBody = UpdateWishlistItemRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// Change current user's password
@@ -301,6 +410,39 @@ type ServerInterface interface {
 	// Get current authenticated user profile
 	// (GET /api/v1/users/me)
 	GetCurrentUser(w http.ResponseWriter, r *http.Request)
+	// List user wishlists
+	// (GET /api/v1/wishlists)
+	ListWishlists(w http.ResponseWriter, r *http.Request)
+	// Create a wishlist
+	// (POST /api/v1/wishlists)
+	CreateWishlist(w http.ResponseWriter, r *http.Request)
+	// Get a publicly shared wishlist (read-only)
+	// (GET /api/v1/wishlists/shared/{token})
+	GetSharedWishlist(w http.ResponseWriter, r *http.Request, token string)
+	// Delete a wishlist
+	// (DELETE /api/v1/wishlists/{wishlistId})
+	DeleteWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
+	// Get a wishlist with its items
+	// (GET /api/v1/wishlists/{wishlistId})
+	GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
+	// Update a wishlist
+	// (PATCH /api/v1/wishlists/{wishlistId})
+	UpdateWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
+	// Add a catalog item to a wishlist
+	// (POST /api/v1/wishlists/{wishlistId}/items)
+	AddWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
+	// Remove an item from a wishlist
+	// (DELETE /api/v1/wishlists/{wishlistId}/items/{itemId})
+	RemoveWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, itemId openapi_types.UUID)
+	// Update a wishlist item's status or note
+	// (PATCH /api/v1/wishlists/{wishlistId}/items/{itemId})
+	UpdateWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, itemId openapi_types.UUID)
+	// Disable public share link for a wishlist
+	// (DELETE /api/v1/wishlists/{wishlistId}/share)
+	DisableWishlistShare(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
+	// Enable or rotate public read-only share link for a wishlist
+	// (POST /api/v1/wishlists/{wishlistId}/share)
+	EnableWishlistShare(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID)
 	// Liveness probe
 	// (GET /health/live)
 	GetHealthLive(w http.ResponseWriter, r *http.Request)
@@ -412,6 +554,72 @@ func (_ Unimplemented) UpdateCatalogItem(w http.ResponseWriter, r *http.Request,
 // Get current authenticated user profile
 // (GET /api/v1/users/me)
 func (_ Unimplemented) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// List user wishlists
+// (GET /api/v1/wishlists)
+func (_ Unimplemented) ListWishlists(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Create a wishlist
+// (POST /api/v1/wishlists)
+func (_ Unimplemented) CreateWishlist(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Get a publicly shared wishlist (read-only)
+// (GET /api/v1/wishlists/shared/{token})
+func (_ Unimplemented) GetSharedWishlist(w http.ResponseWriter, r *http.Request, token string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Delete a wishlist
+// (DELETE /api/v1/wishlists/{wishlistId})
+func (_ Unimplemented) DeleteWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Get a wishlist with its items
+// (GET /api/v1/wishlists/{wishlistId})
+func (_ Unimplemented) GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Update a wishlist
+// (PATCH /api/v1/wishlists/{wishlistId})
+func (_ Unimplemented) UpdateWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Add a catalog item to a wishlist
+// (POST /api/v1/wishlists/{wishlistId}/items)
+func (_ Unimplemented) AddWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Remove an item from a wishlist
+// (DELETE /api/v1/wishlists/{wishlistId}/items/{itemId})
+func (_ Unimplemented) RemoveWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Update a wishlist item's status or note
+// (PATCH /api/v1/wishlists/{wishlistId}/items/{itemId})
+func (_ Unimplemented) UpdateWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Disable public share link for a wishlist
+// (DELETE /api/v1/wishlists/{wishlistId}/share)
+func (_ Unimplemented) DisableWishlistShare(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Enable or rotate public read-only share link for a wishlist
+// (POST /api/v1/wishlists/{wishlistId}/share)
+func (_ Unimplemented) EnableWishlistShare(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -871,6 +1079,337 @@ func (siw *ServerInterfaceWrapper) GetCurrentUser(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListWishlists operation middleware
+func (siw *ServerInterfaceWrapper) ListWishlists(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWishlists(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWishlist operation middleware
+func (siw *ServerInterfaceWrapper) CreateWishlist(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWishlist(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSharedWishlist operation middleware
+func (siw *ServerInterfaceWrapper) GetSharedWishlist(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSharedWishlist(w, r, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWishlist operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWishlist(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "wishlistId" -------------
+	var wishlistId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wishlistId", chi.URLParam(r, "wishlistId"), &wishlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wishlistId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWishlist(w, r, wishlistId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWishlist operation middleware
+func (siw *ServerInterfaceWrapper) GetWishlist(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "wishlistId" -------------
+	var wishlistId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wishlistId", chi.URLParam(r, "wishlistId"), &wishlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wishlistId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWishlist(w, r, wishlistId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWishlist operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWishlist(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "wishlistId" -------------
+	var wishlistId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wishlistId", chi.URLParam(r, "wishlistId"), &wishlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wishlistId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWishlist(w, r, wishlistId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddWishlistItem operation middleware
+func (siw *ServerInterfaceWrapper) AddWishlistItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "wishlistId" -------------
+	var wishlistId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wishlistId", chi.URLParam(r, "wishlistId"), &wishlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wishlistId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddWishlistItem(w, r, wishlistId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveWishlistItem operation middleware
+func (siw *ServerInterfaceWrapper) RemoveWishlistItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "wishlistId" -------------
+	var wishlistId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wishlistId", chi.URLParam(r, "wishlistId"), &wishlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wishlistId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveWishlistItem(w, r, wishlistId, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWishlistItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWishlistItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "wishlistId" -------------
+	var wishlistId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wishlistId", chi.URLParam(r, "wishlistId"), &wishlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wishlistId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWishlistItem(w, r, wishlistId, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableWishlistShare operation middleware
+func (siw *ServerInterfaceWrapper) DisableWishlistShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "wishlistId" -------------
+	var wishlistId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wishlistId", chi.URLParam(r, "wishlistId"), &wishlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wishlistId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableWishlistShare(w, r, wishlistId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnableWishlistShare operation middleware
+func (siw *ServerInterfaceWrapper) EnableWishlistShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "wishlistId" -------------
+	var wishlistId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wishlistId", chi.URLParam(r, "wishlistId"), &wishlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wishlistId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnableWishlistShare(w, r, wishlistId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealthLive operation middleware
 func (siw *ServerInterfaceWrapper) GetHealthLive(w http.ResponseWriter, r *http.Request) {
 
@@ -1062,6 +1601,39 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/users/me", wrapper.GetCurrentUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/wishlists", wrapper.ListWishlists)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/wishlists", wrapper.CreateWishlist)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/wishlists/shared/{token}", wrapper.GetSharedWishlist)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/wishlists/{wishlistId}", wrapper.DeleteWishlist)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/wishlists/{wishlistId}", wrapper.GetWishlist)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/wishlists/{wishlistId}", wrapper.UpdateWishlist)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/wishlists/{wishlistId}/items", wrapper.AddWishlistItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/wishlists/{wishlistId}/items/{itemId}", wrapper.RemoveWishlistItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/wishlists/{wishlistId}/items/{itemId}", wrapper.UpdateWishlistItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/wishlists/{wishlistId}/share", wrapper.DisableWishlistShare)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/wishlists/{wishlistId}/share", wrapper.EnableWishlistShare)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/health/live", wrapper.GetHealthLive)
@@ -1876,6 +2448,524 @@ func (response GetCurrentUser404ApplicationProblemPlusJSONResponse) VisitGetCurr
 	return json.NewEncoder(w).Encode(response)
 }
 
+type ListWishlistsRequestObject struct {
+}
+
+type ListWishlistsResponseObject interface {
+	VisitListWishlistsResponse(w http.ResponseWriter) error
+}
+
+type ListWishlists200JSONResponse WishlistListResponse
+
+func (response ListWishlists200JSONResponse) VisitListWishlistsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ListWishlists401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListWishlists401ApplicationProblemPlusJSONResponse) VisitListWishlistsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateWishlistRequestObject struct {
+	Body *CreateWishlistJSONRequestBody
+}
+
+type CreateWishlistResponseObject interface {
+	VisitCreateWishlistResponse(w http.ResponseWriter) error
+}
+
+type CreateWishlist201JSONResponse Wishlist
+
+func (response CreateWishlist201JSONResponse) VisitCreateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateWishlist400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWishlist400ApplicationProblemPlusJSONResponse) VisitCreateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateWishlist401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWishlist401ApplicationProblemPlusJSONResponse) VisitCreateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateWishlist409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWishlist409ApplicationProblemPlusJSONResponse) VisitCreateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateWishlist422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWishlist422ApplicationProblemPlusJSONResponse) VisitCreateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetSharedWishlistRequestObject struct {
+	Token string `json:"token"`
+}
+
+type GetSharedWishlistResponseObject interface {
+	VisitGetSharedWishlistResponse(w http.ResponseWriter) error
+}
+
+type GetSharedWishlist200JSONResponse SharedWishlistResponse
+
+func (response GetSharedWishlist200JSONResponse) VisitGetSharedWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetSharedWishlist404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetSharedWishlist404ApplicationProblemPlusJSONResponse) VisitGetSharedWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteWishlistRequestObject struct {
+	WishlistId openapi_types.UUID `json:"wishlistId"`
+}
+
+type DeleteWishlistResponseObject interface {
+	VisitDeleteWishlistResponse(w http.ResponseWriter) error
+}
+
+type DeleteWishlist204Response struct {
+}
+
+func (response DeleteWishlist204Response) VisitDeleteWishlistResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteWishlist401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteWishlist401ApplicationProblemPlusJSONResponse) VisitDeleteWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteWishlist404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteWishlist404ApplicationProblemPlusJSONResponse) VisitDeleteWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetWishlistRequestObject struct {
+	WishlistId openapi_types.UUID `json:"wishlistId"`
+}
+
+type GetWishlistResponseObject interface {
+	VisitGetWishlistResponse(w http.ResponseWriter) error
+}
+
+type GetWishlist200JSONResponse WishlistDetail
+
+func (response GetWishlist200JSONResponse) VisitGetWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetWishlist401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetWishlist401ApplicationProblemPlusJSONResponse) VisitGetWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetWishlist404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetWishlist404ApplicationProblemPlusJSONResponse) VisitGetWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlistRequestObject struct {
+	WishlistId openapi_types.UUID `json:"wishlistId"`
+	Body       *UpdateWishlistJSONRequestBody
+}
+
+type UpdateWishlistResponseObject interface {
+	VisitUpdateWishlistResponse(w http.ResponseWriter) error
+}
+
+type UpdateWishlist200JSONResponse Wishlist
+
+func (response UpdateWishlist200JSONResponse) VisitUpdateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlist400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlist400ApplicationProblemPlusJSONResponse) VisitUpdateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlist401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlist401ApplicationProblemPlusJSONResponse) VisitUpdateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlist404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlist404ApplicationProblemPlusJSONResponse) VisitUpdateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlist409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlist409ApplicationProblemPlusJSONResponse) VisitUpdateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlist422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlist422ApplicationProblemPlusJSONResponse) VisitUpdateWishlistResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AddWishlistItemRequestObject struct {
+	WishlistId openapi_types.UUID `json:"wishlistId"`
+	Body       *AddWishlistItemJSONRequestBody
+}
+
+type AddWishlistItemResponseObject interface {
+	VisitAddWishlistItemResponse(w http.ResponseWriter) error
+}
+
+type AddWishlistItem201JSONResponse WishlistItem
+
+func (response AddWishlistItem201JSONResponse) VisitAddWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AddWishlistItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response AddWishlistItem400ApplicationProblemPlusJSONResponse) VisitAddWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AddWishlistItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddWishlistItem401ApplicationProblemPlusJSONResponse) VisitAddWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AddWishlistItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddWishlistItem404ApplicationProblemPlusJSONResponse) VisitAddWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AddWishlistItem409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AddWishlistItem409ApplicationProblemPlusJSONResponse) VisitAddWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AddWishlistItem422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response AddWishlistItem422ApplicationProblemPlusJSONResponse) VisitAddWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type RemoveWishlistItemRequestObject struct {
+	WishlistId openapi_types.UUID `json:"wishlistId"`
+	ItemId     openapi_types.UUID `json:"itemId"`
+}
+
+type RemoveWishlistItemResponseObject interface {
+	VisitRemoveWishlistItemResponse(w http.ResponseWriter) error
+}
+
+type RemoveWishlistItem204Response struct {
+}
+
+func (response RemoveWishlistItem204Response) VisitRemoveWishlistItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveWishlistItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveWishlistItem401ApplicationProblemPlusJSONResponse) VisitRemoveWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type RemoveWishlistItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveWishlistItem404ApplicationProblemPlusJSONResponse) VisitRemoveWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlistItemRequestObject struct {
+	WishlistId openapi_types.UUID `json:"wishlistId"`
+	ItemId     openapi_types.UUID `json:"itemId"`
+	Body       *UpdateWishlistItemJSONRequestBody
+}
+
+type UpdateWishlistItemResponseObject interface {
+	VisitUpdateWishlistItemResponse(w http.ResponseWriter) error
+}
+
+type UpdateWishlistItem200JSONResponse WishlistItem
+
+func (response UpdateWishlistItem200JSONResponse) VisitUpdateWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlistItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlistItem400ApplicationProblemPlusJSONResponse) VisitUpdateWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlistItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlistItem401ApplicationProblemPlusJSONResponse) VisitUpdateWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlistItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlistItem404ApplicationProblemPlusJSONResponse) VisitUpdateWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateWishlistItem422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWishlistItem422ApplicationProblemPlusJSONResponse) VisitUpdateWishlistItemResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DisableWishlistShareRequestObject struct {
+	WishlistId openapi_types.UUID `json:"wishlistId"`
+}
+
+type DisableWishlistShareResponseObject interface {
+	VisitDisableWishlistShareResponse(w http.ResponseWriter) error
+}
+
+type DisableWishlistShare204Response struct {
+}
+
+func (response DisableWishlistShare204Response) VisitDisableWishlistShareResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DisableWishlistShare401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DisableWishlistShare401ApplicationProblemPlusJSONResponse) VisitDisableWishlistShareResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DisableWishlistShare404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DisableWishlistShare404ApplicationProblemPlusJSONResponse) VisitDisableWishlistShareResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type EnableWishlistShareRequestObject struct {
+	WishlistId openapi_types.UUID `json:"wishlistId"`
+}
+
+type EnableWishlistShareResponseObject interface {
+	VisitEnableWishlistShareResponse(w http.ResponseWriter) error
+}
+
+type EnableWishlistShare200JSONResponse Wishlist
+
+func (response EnableWishlistShare200JSONResponse) VisitEnableWishlistShareResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type EnableWishlistShare401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response EnableWishlistShare401ApplicationProblemPlusJSONResponse) VisitEnableWishlistShareResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type EnableWishlistShare404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response EnableWishlistShare404ApplicationProblemPlusJSONResponse) VisitEnableWishlistShareResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type GetHealthLiveRequestObject struct {
 }
 
@@ -1972,6 +3062,39 @@ type StrictServerInterface interface {
 	// Get current authenticated user profile
 	// (GET /api/v1/users/me)
 	GetCurrentUser(ctx context.Context, request GetCurrentUserRequestObject) (GetCurrentUserResponseObject, error)
+	// List user wishlists
+	// (GET /api/v1/wishlists)
+	ListWishlists(ctx context.Context, request ListWishlistsRequestObject) (ListWishlistsResponseObject, error)
+	// Create a wishlist
+	// (POST /api/v1/wishlists)
+	CreateWishlist(ctx context.Context, request CreateWishlistRequestObject) (CreateWishlistResponseObject, error)
+	// Get a publicly shared wishlist (read-only)
+	// (GET /api/v1/wishlists/shared/{token})
+	GetSharedWishlist(ctx context.Context, request GetSharedWishlistRequestObject) (GetSharedWishlistResponseObject, error)
+	// Delete a wishlist
+	// (DELETE /api/v1/wishlists/{wishlistId})
+	DeleteWishlist(ctx context.Context, request DeleteWishlistRequestObject) (DeleteWishlistResponseObject, error)
+	// Get a wishlist with its items
+	// (GET /api/v1/wishlists/{wishlistId})
+	GetWishlist(ctx context.Context, request GetWishlistRequestObject) (GetWishlistResponseObject, error)
+	// Update a wishlist
+	// (PATCH /api/v1/wishlists/{wishlistId})
+	UpdateWishlist(ctx context.Context, request UpdateWishlistRequestObject) (UpdateWishlistResponseObject, error)
+	// Add a catalog item to a wishlist
+	// (POST /api/v1/wishlists/{wishlistId}/items)
+	AddWishlistItem(ctx context.Context, request AddWishlistItemRequestObject) (AddWishlistItemResponseObject, error)
+	// Remove an item from a wishlist
+	// (DELETE /api/v1/wishlists/{wishlistId}/items/{itemId})
+	RemoveWishlistItem(ctx context.Context, request RemoveWishlistItemRequestObject) (RemoveWishlistItemResponseObject, error)
+	// Update a wishlist item's status or note
+	// (PATCH /api/v1/wishlists/{wishlistId}/items/{itemId})
+	UpdateWishlistItem(ctx context.Context, request UpdateWishlistItemRequestObject) (UpdateWishlistItemResponseObject, error)
+	// Disable public share link for a wishlist
+	// (DELETE /api/v1/wishlists/{wishlistId}/share)
+	DisableWishlistShare(ctx context.Context, request DisableWishlistShareRequestObject) (DisableWishlistShareResponseObject, error)
+	// Enable or rotate public read-only share link for a wishlist
+	// (POST /api/v1/wishlists/{wishlistId}/share)
+	EnableWishlistShare(ctx context.Context, request EnableWishlistShareRequestObject) (EnableWishlistShareResponseObject, error)
 	// Liveness probe
 	// (GET /health/live)
 	GetHealthLive(ctx context.Context, request GetHealthLiveRequestObject) (GetHealthLiveResponseObject, error)
@@ -2501,6 +3624,318 @@ func (sh *strictHandler) GetCurrentUser(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// ListWishlists operation middleware
+func (sh *strictHandler) ListWishlists(w http.ResponseWriter, r *http.Request) {
+	var request ListWishlistsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListWishlists(ctx, request.(ListWishlistsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWishlists")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWishlistsResponseObject); ok {
+		if err := validResponse.VisitListWishlistsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateWishlist operation middleware
+func (sh *strictHandler) CreateWishlist(w http.ResponseWriter, r *http.Request) {
+	var request CreateWishlistRequestObject
+
+	var body CreateWishlistJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateWishlist(ctx, request.(CreateWishlistRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateWishlist")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateWishlistResponseObject); ok {
+		if err := validResponse.VisitCreateWishlistResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSharedWishlist operation middleware
+func (sh *strictHandler) GetSharedWishlist(w http.ResponseWriter, r *http.Request, token string) {
+	var request GetSharedWishlistRequestObject
+
+	request.Token = token
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSharedWishlist(ctx, request.(GetSharedWishlistRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSharedWishlist")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSharedWishlistResponseObject); ok {
+		if err := validResponse.VisitGetSharedWishlistResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteWishlist operation middleware
+func (sh *strictHandler) DeleteWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	var request DeleteWishlistRequestObject
+
+	request.WishlistId = wishlistId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteWishlist(ctx, request.(DeleteWishlistRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteWishlist")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteWishlistResponseObject); ok {
+		if err := validResponse.VisitDeleteWishlistResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWishlist operation middleware
+func (sh *strictHandler) GetWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	var request GetWishlistRequestObject
+
+	request.WishlistId = wishlistId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWishlist(ctx, request.(GetWishlistRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWishlist")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWishlistResponseObject); ok {
+		if err := validResponse.VisitGetWishlistResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateWishlist operation middleware
+func (sh *strictHandler) UpdateWishlist(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	var request UpdateWishlistRequestObject
+
+	request.WishlistId = wishlistId
+
+	var body UpdateWishlistJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateWishlist(ctx, request.(UpdateWishlistRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateWishlist")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateWishlistResponseObject); ok {
+		if err := validResponse.VisitUpdateWishlistResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddWishlistItem operation middleware
+func (sh *strictHandler) AddWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	var request AddWishlistItemRequestObject
+
+	request.WishlistId = wishlistId
+
+	var body AddWishlistItemJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddWishlistItem(ctx, request.(AddWishlistItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddWishlistItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddWishlistItemResponseObject); ok {
+		if err := validResponse.VisitAddWishlistItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveWishlistItem operation middleware
+func (sh *strictHandler) RemoveWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, itemId openapi_types.UUID) {
+	var request RemoveWishlistItemRequestObject
+
+	request.WishlistId = wishlistId
+	request.ItemId = itemId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveWishlistItem(ctx, request.(RemoveWishlistItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveWishlistItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveWishlistItemResponseObject); ok {
+		if err := validResponse.VisitRemoveWishlistItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateWishlistItem operation middleware
+func (sh *strictHandler) UpdateWishlistItem(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID, itemId openapi_types.UUID) {
+	var request UpdateWishlistItemRequestObject
+
+	request.WishlistId = wishlistId
+	request.ItemId = itemId
+
+	var body UpdateWishlistItemJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateWishlistItem(ctx, request.(UpdateWishlistItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateWishlistItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateWishlistItemResponseObject); ok {
+		if err := validResponse.VisitUpdateWishlistItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableWishlistShare operation middleware
+func (sh *strictHandler) DisableWishlistShare(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	var request DisableWishlistShareRequestObject
+
+	request.WishlistId = wishlistId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DisableWishlistShare(ctx, request.(DisableWishlistShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableWishlistShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableWishlistShareResponseObject); ok {
+		if err := validResponse.VisitDisableWishlistShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnableWishlistShare operation middleware
+func (sh *strictHandler) EnableWishlistShare(w http.ResponseWriter, r *http.Request, wishlistId openapi_types.UUID) {
+	var request EnableWishlistShareRequestObject
+
+	request.WishlistId = wishlistId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EnableWishlistShare(ctx, request.(EnableWishlistShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnableWishlistShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnableWishlistShareResponseObject); ok {
+		if err := validResponse.VisitEnableWishlistShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealthLive operation middleware
 func (sh *strictHandler) GetHealthLive(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthLiveRequestObject
@@ -2552,55 +3987,68 @@ func (sh *strictHandler) GetHealthReady(w http.ResponseWriter, r *http.Request) 
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"H4sIAAAAAAAC/+wdWXPbNvqvYLg703aXtmjHbhI9reMkrXc8HddOmoesxwOTnyQkJMAAoF01o/++A/AC",
+	"SfCSLcnppA+pJeL48N0XqK+Oz6KYUaBSONOvDgcRMypAf3iFg0v4koCQ6pPPqASq/8RxHBIfS8LoJObs",
+	"NoTo358Eo+qZ8BcQYfXXPznMnKnzj0m5xSR9KiYX6azXIDEJhbNarVwnAOFzEqtVnalzRu9wSALEMwhW",
+	"rnPK6Cwk/i6guQTBEu4D8nMYVq7zG5NvWUKDXcJDmUQzDcTKda6A3xEf3lN8h0mIb0PYCWhfEsIhQITO",
+	"OBaSJ75MOKAAYqABUH+JiECJAePKdd5TnMgF4+Qv2AU6TxK5ACqzbRDPj8A4Ihkf+hwCNQSrFVznD/Wl",
+	"Hv0WkxCCHSEahER3BSholsKixmbrqG1OguADEYuQCHkmITJkOuYsBi5JKu8+ljhk8xsiIboh+kgzxiMs",
+	"namTJCRwXEcuY3CmjpCc0LnCA2VSM1mE/zwHOpcLZ3rseZaBQmKZiL5Tm3BepTPUYXKCONOPDSivi83Y",
+	"7SdIJVPR8zJTZc1zYt8HIW4k+wyaIA1Y4c+YcBA3RD+usYqejPRkFJIZSBIBIhQJ8BkNhKOm4yhWsvfS",
+	"wAShEubAHX2aGQex6ABAP7lJv/5arue8AsyB2+iQCOB9yH0vgF9wNiNK5mpYreCkDmIFoAp6so1tNDhN",
+	"6XSKJcwZX1rYjQOWENxgWeG0AEvYU0i1HbNCCxMzlwmlhM4RpgHysUhwiMSCgbAtMpS1cVRD/1vG5D1g",
+	"OwHiYORpahTQQOg9q8d0TURV9hmA9XMiZLsg+Omo7JMSqF4BrVN1VcCAOcdLm7TmW3SAexbhObyPQ4aD",
+	"DmhT9WoRC6KmTz7FMLdR5jMsq8MzDTLxDl4ee57n7el/nqt/XuQf8/+GDDrY/xRbdxbkryqkh0fHz3/2",
+	"3JI9CJU/Hzk2JZHwsAr1Qsp4OpmEzMfhggmptIs3+YJDTKLJpo5UCgknvRysEJ0C7laJlWGiiwEkRK38",
+	"uWwxRjQJMydH8gQs+F9Hw/gJ58pJqSL//dXrIRsO1CyaX2+sFBbTyST7Zt9n0UQPFZMY5lgkYu+oldeU",
+	"IRbV9T5gopxDjgRgwSgOUUCEzxIqbQvEnPhwExHKeGWZgyPPs7FsCzIMFhaS8Zqk/kY+W7EuiQxrQy/S",
+	"I6OjA5Qr96s2jT5e+brOIPTHnAWJL00CDFPk6YFyaUgxYRI+J9ha2l1JS7dmL3T5GKWulm0qdNcJSUSk",
+	"4acYJGazmYCWZ5JJHFbo0abt6gjUMOcL5PsXm1kRs8B0DhdYiHvGg3YPVwu3vImzgTXP9fmh60SE5h8P",
+	"bGIG9wNnv+jjkwYwtdWt59TMUjPCrcddx1vqdeQ73SJj9oHnVfBx0IcPvXDvofsimIcZDEP5G0d5VjnI",
+	"syGGwNTwxkqH3tGLLuVdGep5/Wq6IVsRoSRKImfqjVLRJuEOvQdraPMcx8e9UjUQUTWGSUFq55g8mBwq",
+	"H72sb8HBK8LlIsBL9AuZydrJNSLHSED7gX4FHMrFObmDdp1fRtgleOxzr7nKprXvegk4WI7blqspD9n5",
+	"nM0JbaUbRJjUjLcKQ/9jWG7Td02H22TJUOTlUkJyRud7+cO9g8Nnjtuh6HvJmu/fqdnP2Zwl7azayBmM",
+	"AaA62bZ7LdtUlw3n8u0penl0/BxlA1E2EgHnjKM8bbzvuDW4fRbUJObqzeUfZ6dvbt7/dvLHydn5yavz",
+	"N/ZIXzaIXKQWW3OJ+7alshRyZhTK5YYES05nKqtY69h7ZlOvFoWR5WiRmaS17NEMchNOp2m0N9VIF1OR",
+	"LrWXVJYaFbJl4VnurWYnK7DvpvSzccxlylPvFEvtimsvYU6EBP6NKIoXj6IorhaYQ1DattZ0ycPTa2vH",
+	"t6OiDzPnaws/CiHaUM4tZ/5q0i0PQsaEZ+/joHRUx3rngx3vsT52N5ib9adDwPzGN1LA2ZBbxkLAtByj",
+	"3dqWAd+d8l6nfGP+dgvzDKonbac21APh4zv/Yz38JoBGHeZR1HZh5vot2UAN/jiaNYdijA7N6bbhetFZ",
+	"AFjo5GgS+yxSsettFso9AG1E3Ahtnu2aTJcs0wTskLSY6+jFSu+pV8MNCVC3a0ULhFROvx5LGBbrKoki",
+	"bC0qGsZiI+n6djMx2iqMsATtlG7T7Y+Yo+6iyesiTHs63me/ED6ec7q2hO5UDMWaEthaphvdN7IOf4yI",
+	"PoaS1aJSjKaWR3RU1qtR3WcrDcOqjR/MFdwGpYyIX585Q976zHFVIAio8nc/OveYSs13ccL9BRZgRrXl",
+	"SfNFusta+WnGy29vo0K5dPOMivLgJ5zI5ZVaNwXmVjfjqFaj8tPbnEL//fDOyZqwtP6pNe6oWmPa00Xo",
+	"jDXzbRfA04rt1YLFsfJOfk1u0S32PwMN0MnF2T56lQhCQQgENIgZoVIgzAFFysBCgBIaAEcTHJPJ3cE+",
+	"Oqs24y10Zrc2VeWTIEBYokn6fPKv/f/RQqlMnd91+gm9KsFwXOcOuEiB9vYP9j1dFYyB4pg4U+fZvrev",
+	"kiIxlguNtAygiWr3m/i6ardnZldilrp+iuq6p+0scKa18p5TpPResWDZ0Xk3ruPOXkNcVRlFqXX9hdEn",
+	"e+gdWSiYrYMy6VF4OfK8NiCKBSdG162ectA/pdI9qSYdHvZPanQwmmzuTD9WGfzj9eradUTudmUUQVkN",
+	"EyUC+A8CGaVMiedCyZWefq3WrpA+VAn+doLr/P+G6FypLQwir/doe1caE/sbUUXi+wDBNrlnZVLZAAfQ",
+	"PVEaQ4V0um48itYskZ3EVs83Rm2jrrKuNGfZ7qztk8Md+7wmUSr4vdQLIW6u3o/PbHg7Qs3c/IbQakv/",
+	"PzFZ0rChGBOOOJPb1cFVKuvdq1TWIkSESABhROEeyQLaIQyQ1j26OCAbsSnqVwsvgyh/sDXKqwQbypGk",
+	"PBoaIGyosvUZ4WX/lFPjhsgDDLGhI9JzZHyiLC3CftHG18opeUtotcl3DjYFXEZCp+XoDYpuV5eyhZ7q",
+	"OWKz9OzZuZBxrvVldKi7oyFo276kQnYu53rltnmytgauTTm0Xc1iWxbZ+oktVM6foSz43KrHvEXJHuxi",
+	"azQgXGe5pZXhOiV/8jWfexasUu8mBAlN9nytv2+yZ4w5jkACFxpsouilYrr8ysLUKTdw6nzlGjzSl8K4",
+	"HuKNFZySHiN4ANmP+icV1/xGUS/F5FDquXbF/AvIJ0ULb8v6oIq4J0jlX0BaSIxul+jsdZtdwNJfNElt",
+	"7R3YOrUf3wh19kRsOWIYY4R2kbYZx6dP02ql9H6A1UpvvLSHNuk1MfPiWKf7FCWhJDHmcqIEYC/AElcZ",
+	"ppphzovyhbTcEop5fy+rnmfJHO/CybLdprPdsFfDUKLHfRP5Sdc59p71T7Tcgh/JwQojBgcTCRHSbIkk",
+	"QylpkZCMp7w3jKvzYkVfAHaWledqer9KuivA3F+gLwnwJYqUQVFR7hwTKiTS2XpXAwiujn3zq0baeOhJ",
+	"pfX44phGosHk9Z3fklDForfL0tidvW5Z2uweG2OJGpt+WABF2p4hDjLhFDEaLjVdhE5LsiQzw7mmsYGT",
+	"0GyAZkPLqYsicdex4U+cUR8mt1xjF0eAfvSxgD1CBVBBJLmDn1qgyMvsnTi3TcxvQZUTA5jhJJSqeUu3",
+	"naYtZnlPYPbJdtvKvkF2vcq6g1ftYWssuQVXsXHpzaLSLvCcUGW2UZilDEwZFn+zGkwzKVFKBBJaRbho",
+	"pjmX0LmbZe01htK2gDXTFmdpjXjjKQuzuXBHllSdtCM00ZZhJ+mKsZ7iDtIVWSvBcPM4+ar+NyZDkXFi",
+	"f4yULryVzETJGN9SdqKVWL2Zid3SwNuFyD/9TITmv4dmIbZO2Q1nH0bbk50w17eRedhBImGIPVHekJik",
+	"92Ra9Vbas6KKhJuscVXfttQkudE5g+J83NPUK3mXT6WGWoW8pIs6t6hSpdK21xoAfyhGbZAq1j7DvpJj",
+	"Cf82K433Bj5y5JY46vPV85EbddTrl2y27KUXZ7QQMH/2vZpYc8/vS8awcZVNbCdp8/jkq25SWXUp1+rt",
+	"1EHegzTalOzOQ/cNq006hS2XbS38lo4ssIs44GBPp6nuCNyvqaRr3l2c3IbED5dI1Db7sdjtpzFk/Zr/",
+	"OSjmGkXUcuXNB12FqH8LAVeP+LWHW08D/Y9vibMbRF0qPMheNqETW0Ym7ylGYIVMZsAKVLzOym7DuwKx",
+	"ndF8U5HYWg6Dt12H4Xvl94EB2zoehmmKymKZ3cGtvc/4byAcLW9o3pE73ZalUN8jHAQQqDrovXGz6ruc",
+	"jJCTk6BRXJbs0cRmUBL9EiJ2B7sSInenKXrNxVwjIEAzzqIaJz8tpyKlFMI0ZRQN7wAncpBX8fei+6Zd",
+	"lh1mj/sUc/78e/64yx3R2PlBoPTKs/pth+zO83raVsfgnVEzEar5KF9VJwiebuysjqPuGQcp1E8ziE5h",
+	"y/IgGmRAIaGf9YtchqhFqz/5hj4xOm054MlJD/TJUj4lEWL5Vb6cBcos21hmUAKe3XIPyZ1ZMKrf/JQJ",
+	"pwL9+u7dBTr0PHSvm9EWoK6/q/KH/jkQIhBPX4Gr3kDZyN2Ur2/dZG3D8pJYW6IyewGlATrWGKhmHNUy",
+	"+vUC6udrTC2Z7lLFYPq+13Eo5I2XeRIQ6McLJuScw9Xv5z/plxJUXu3Zglj9htrNY7b6ItwO1CpuUGO1",
+	"X+/7EEskOZ7NiP/gJlbDMcQB6SGQmqDe6WDtIT1nvvpFALiDkMWRKu+lY7MXAll+cOKF98JzVtfFTg3P",
+	"uvqOiTDnINV3xqvgilKLZuA2ey5rd+HVKuWv7vhLP4RykZOkb4lmwTKbmtYrV27rKzhE/gqO5tU/DZTA",
+	"KpLIs3zZqnl1urnuacI1NIVb4eq5mVsCIuvTs+k3ZS+KHUpltrpe/X8ApXI3kchtAAA=",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

@@ -38,6 +38,7 @@ type ItemListResult struct {
 type ItemRepository interface {
 	Create(ctx context.Context, item entity.Item) (entity.Item, error)
 	GetByID(ctx context.Context, id, userID uuid.UUID) (entity.Item, error)
+	GetByIDs(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) ([]entity.Item, error)
 	List(ctx context.Context, filter ItemFilter) (ItemListResult, error)
 	Update(ctx context.Context, item entity.Item) (entity.Item, error)
 	Delete(ctx context.Context, id, userID uuid.UUID) error

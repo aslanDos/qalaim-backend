@@ -58,3 +58,24 @@ type User struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+type Wishlist struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Title       string
+	Description string
+	IsShared    bool
+	ShareToken  pgtype.Text
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type WishlistItem struct {
+	ID            uuid.UUID
+	WishlistID    uuid.UUID
+	CatalogItemID uuid.UUID
+	Status        string
+	Note          string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}

@@ -17,6 +17,8 @@ import (
 	catalogs3 "qalaim-backend/internal/modules/catalog/infrastructure/s3"
 	"qalaim-backend/internal/modules/users"
 	usershttp "qalaim-backend/internal/modules/users/delivery/http"
+	"qalaim-backend/internal/modules/wishlists"
+	wishlistshttp "qalaim-backend/internal/modules/wishlists/delivery/http"
 	"qalaim-backend/internal/platform/database"
 	httpserver "qalaim-backend/internal/platform/http"
 	"qalaim-backend/internal/platform/http/generated"
@@ -25,10 +27,11 @@ import (
 )
 
 type apiServer struct {
-	health  *health.Handler
-	auth    *authhttp.Handler
-	users   *usershttp.Handler
-	catalog *cataloghttp.Handler
+	health    *health.Handler
+	auth      *authhttp.Handler
+	users     *usershttp.Handler
+	catalog   *cataloghttp.Handler
+	wishlists *wishlistshttp.Handler
 }
 
 func (s *apiServer) GetHealthLive(ctx context.Context, req generated.GetHealthLiveRequestObject) (generated.GetHealthLiveResponseObject, error) {
@@ -107,6 +110,50 @@ func (s *apiServer) UploadCatalogImage(ctx context.Context, req generated.Upload
 	return s.catalog.UploadCatalogImage(ctx, req)
 }
 
+func (s *apiServer) ListWishlists(ctx context.Context, req generated.ListWishlistsRequestObject) (generated.ListWishlistsResponseObject, error) {
+	return s.wishlists.ListWishlists(ctx, req)
+}
+
+func (s *apiServer) CreateWishlist(ctx context.Context, req generated.CreateWishlistRequestObject) (generated.CreateWishlistResponseObject, error) {
+	return s.wishlists.CreateWishlist(ctx, req)
+}
+
+func (s *apiServer) GetSharedWishlist(ctx context.Context, req generated.GetSharedWishlistRequestObject) (generated.GetSharedWishlistResponseObject, error) {
+	return s.wishlists.GetSharedWishlist(ctx, req)
+}
+
+func (s *apiServer) GetWishlist(ctx context.Context, req generated.GetWishlistRequestObject) (generated.GetWishlistResponseObject, error) {
+	return s.wishlists.GetWishlist(ctx, req)
+}
+
+func (s *apiServer) UpdateWishlist(ctx context.Context, req generated.UpdateWishlistRequestObject) (generated.UpdateWishlistResponseObject, error) {
+	return s.wishlists.UpdateWishlist(ctx, req)
+}
+
+func (s *apiServer) DeleteWishlist(ctx context.Context, req generated.DeleteWishlistRequestObject) (generated.DeleteWishlistResponseObject, error) {
+	return s.wishlists.DeleteWishlist(ctx, req)
+}
+
+func (s *apiServer) EnableWishlistShare(ctx context.Context, req generated.EnableWishlistShareRequestObject) (generated.EnableWishlistShareResponseObject, error) {
+	return s.wishlists.EnableWishlistShare(ctx, req)
+}
+
+func (s *apiServer) DisableWishlistShare(ctx context.Context, req generated.DisableWishlistShareRequestObject) (generated.DisableWishlistShareResponseObject, error) {
+	return s.wishlists.DisableWishlistShare(ctx, req)
+}
+
+func (s *apiServer) AddWishlistItem(ctx context.Context, req generated.AddWishlistItemRequestObject) (generated.AddWishlistItemResponseObject, error) {
+	return s.wishlists.AddWishlistItem(ctx, req)
+}
+
+func (s *apiServer) UpdateWishlistItem(ctx context.Context, req generated.UpdateWishlistItemRequestObject) (generated.UpdateWishlistItemResponseObject, error) {
+	return s.wishlists.UpdateWishlistItem(ctx, req)
+}
+
+func (s *apiServer) RemoveWishlistItem(ctx context.Context, req generated.RemoveWishlistItemRequestObject) (generated.RemoveWishlistItemResponseObject, error) {
+	return s.wishlists.RemoveWishlistItem(ctx, req)
+}
+
 // RunAPI composes and runs the HTTP API server until a termination signal is received.
 func RunAPI(ctx context.Context) error {
 	cfg, err := config.Load(config.ModeAPI)
@@ -143,13 +190,15 @@ func RunAPI(ctx context.Context) error {
 	usersMod := users.NewModule(pool)
 	authMod := auth.NewModule(pool, cfg.Auth, usersMod)
 	catalogMod := catalog.NewModule(pool, imageStorage, cfg.S3.MaxImageBytes)
+	wishlistsMod := wishlists.NewModule(pool, catalogMod)
 	healthHandler := health.NewHandler(pool, cfg.Database.HealthTimeout, log)
 
 	composed := &apiServer{
-		health:  healthHandler,
-		auth:    authMod.HTTPHandler,
-		users:   usersMod.HTTPHandler,
-		catalog: catalogMod.HTTPHandler,
+		health:    healthHandler,
+		auth:      authMod.HTTPHandler,
+		users:     usersMod.HTTPHandler,
+		catalog:   catalogMod.HTTPHandler,
+		wishlists: wishlistsMod.HTTPHandler,
 	}
 
 	router, err := httpserver.NewRouter(cfg, log, composed, authMod.TokenParser)

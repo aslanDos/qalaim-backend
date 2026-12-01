@@ -38,6 +38,11 @@ SELECT id, user_id, category_id, title, url, price_minor, currency, store, image
 FROM catalog_items
 WHERE id = $1 AND user_id = $2;
 
+-- name: GetItemsByIDs :many
+SELECT id, user_id, category_id, title, url, price_minor, currency, store, image_url, notes, created_at, updated_at
+FROM catalog_items
+WHERE user_id = $1 AND id = ANY(sqlc.arg('ids')::uuid[]);
+
 -- name: ListItems :many
 SELECT id, user_id, category_id, title, url, price_minor, currency, store, image_url, notes, created_at, updated_at
 FROM catalog_items
